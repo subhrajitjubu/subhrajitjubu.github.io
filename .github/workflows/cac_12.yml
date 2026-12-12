@@ -2,7 +2,7 @@ name: Download and preprocess 12UTC
 
 on:
   schedule:
-    - cron: '10 18 * * *'  # This runs every day at 10:00 UTC
+    - cron: '10 19 * * *'  # This runs every day at 10:00 UTC
   workflow_dispatch:  # Allows manual triggering
 
 jobs:
