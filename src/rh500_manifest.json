@@ -1,0 +1,9 @@
+{
+    "fm": "rh500",
+    "count": 2,
+    "max_mb": 15.0,
+    "parts": [
+        "rh500_part01of02.json",
+        "rh500_part02of02.json"
+    ]
+}
