@@ -129,7 +129,7 @@ jobs:
             --max-lead 60
             --out ./cropped
             --merge --to-json
-            --split-levels --plevels 1000 975 950 925 900 850 800 600 500 400 300 200 100 50
+            --split-levels --plevels 1000 925 850 700 600 500 400 300 250 200 150 100 50 10 \
             --periods PT01H
             --max-json-mb 3
             --workers 12

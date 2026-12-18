@@ -20,7 +20,7 @@ MAX_BYTES=$((20 * 1024 * 1024))
 
 # NOMADS GRIB Filter parameters - keep in sync with download_herbie_3days.py SEARCH
 VARS="var_TMP=on&var_UGRD=on&var_VGRD=on&var_HGT=on&var_RH=on&var_DPT=on&var_SPFH=on&var_PRMSL=on&var_PRES=on&var_APCP=on&var_GUST=on&var_PWAT=on&var_REFC=on&var_TCDC=on&var_TMAX=on&var_TMIN=on&var_PRATE=on&var_CPRAT=on&var_ACPCP=on&var_CRAIN=on"
-LEVELS="lev_1000_mb=on&lev_975_mb=on&lev_950_mb=on&lev_925_mb=on&lev_900_mb=on&lev_850_mb=on&lev_800_mb=on&lev_600_mb=on&lev_500_mb=on&lev_400_mb=on&lev_300_mb=on&lev_200_mb=on&lev_100_mb=on&lev_50_mb=on&lev_2_m_above_ground=on&lev_10_m_above_ground=on&lev_mean_sea_level=on&lev_surface=on&lev_entire_atmosphere=on"
+LEVELS="lev_1000_mb=on&lev_925_mb=on&lev_850_mb=on&lev_700_mb=on&lev_600_mb=on&lev_500_mb=on&lev_400_mb=on&lev_300_mb=on&lev_250_mb=on&lev_200_mb=on&lev_150_mb=on&lev_100_mb=on&lev_50_mb=on&lev_10_mb=on&lev_2_m_above_ground=on&lev_10_m_above_ground=on&lev_mean_sea_level=on&lev_surface=on&lev_entire_atmosphere=on"
 REGION="subregion=&leftlon=40&rightlon=120&toplat=40&bottomlat=0"
 
 for ((i=F_START; i<=F_END; i++)); do
