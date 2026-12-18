@@ -17,24 +17,23 @@ concurrency:
 
 env:
   PYTHONFAULTHANDLER: "1"
-  # output stems produced by gfs_download.VARIABLES
   VARS: >-
     tmp_surf,dpt_surf,rh_surf,u10,v10,prmsl,
     tmax_surf,tmin_surf,apcp,prate,cprat,tcdc,
     rh_p1000,u_p1000,v_p1000,gh_p1000,
-    rh_p975,u_p975,v_p975,gh_p975,
-    rh_p950,u_p950,v_p950,gh_p950,
     rh_p925,u_p925,v_p925,gh_p925,
-    rh_p900,u_p900,v_p900,gh_p900,
     rh_p850,u_p850,v_p850,gh_p850,
-    rh_p800,u_p800,v_p800,gh_p800,
+    rh_p700,u_p700,v_p700,gh_p700,
     rh_p600,u_p600,v_p600,gh_p600,
     rh_p500,u_p500,v_p500,gh_p500,
     rh_p400,u_p400,v_p400,gh_p400,
     rh_p300,u_p300,v_p300,gh_p300,
+    rh_p250,u_p250,v_p250,gh_p250,
     rh_p200,u_p200,v_p200,gh_p200,
+    rh_p150,u_p150,v_p150,gh_p150,
     rh_p100,u_p100,v_p100,gh_p100,
-    rh_p50,u_p50,v_p50,gh_p50
+    rh_p50,u_p50,v_p50,gh_p50,
+    rh_p10,u_p10,v_p10,gh_p10
 
 jobs:
   run-preprocess:
