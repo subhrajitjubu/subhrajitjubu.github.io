@@ -8,10 +8,14 @@ in the same shape and any workflow can safely read it.
 1. **Generated data only.** `src/`, `srcc/*.json` (ECMWF — `srcc/IND.json` is the
    exception, it's the boundary, not data), `UKMO/`, `GFS/` hold nothing but
    generated JSON. No hand-edited files in those paths.
-2. **Split layout, ≤ 15 MB.** Every variable is written as
-   `<fm>_partNNofNN.json` (when large) + `<fm>_manifest.json`.
-   GeoHEATMap loads the manifest and merges parts. Never commit a single
-   `<fm>.json` for a field that exceeds the budget.
+2. **Split layout, ≤ 3 MB for pressure-level fields.** Every variable is
+   written as `<fm>_partNNofNN.json` (when large) + `<fm>_manifest.json`.
+   Pressure-level fields live in a `p<level>/` sub-folder of their model
+   folder — e.g. `UKMO/p850/`, `GFS/p850/`, `src/p850/` — while surface
+   fields stay at the top level. `save_json.level_subdir()` routes on write.
+   GeoHEATMap loads the manifest and merges parts (parts resolve as
+   siblings of the manifest). Never commit a single `<fm>.json` for a field
+   that exceeds the budget.
 3. **Wipe before write.** Each run deletes the previous JSON first, so a
    changed part count can't leave stale files behind.
 4. **Plain push everywhere — no history rewriting.** Every data workflow
@@ -41,8 +45,8 @@ in the same shape and any workflow can safely read it.
 | Model  | Workflow             | Data output | Notes |
 |--------|----------------------|-------------|-------|
 | ECMWF  | `ads_for.yaml`, `ads_oo.yaml` | `srcc/*.json` | CDS notebooks `srcc/plott_*.ipynb`; needs `CDSAPI_KEY` secret |
-| GFS    | `gfs.yml`            | `GFS/*.json`  | `bash download_gfs_curl.sh` (hourly 0–72 h) → `gfs_download.py` |
-| UKMO   | `UKMO_run.yml`       | `UKMO/*.json` | `mo_crop.py --merge --to-json` from the Met Office S3 archive |
+| GFS    | `gfs.yml`            | `GFS/**/*.json`  | `bash download_gfs_curl.sh` (hourly 0–72 h) → `gfs_download.py` |
+| UKMO   | `UKMO_run.yml`       | `UKMO/**/*.json` | `mo_crop.py --merge --to-json` from the Met Office S3 archive |
 
 ## Checking size
 

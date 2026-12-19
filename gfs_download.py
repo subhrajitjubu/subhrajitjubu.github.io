@@ -25,9 +25,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import xarray as xr
 
-from save_json import save_da_json
+from save_json import save_da_json, level_subdir
 
-BUILD = "2026-12-18-gfs-14lev"
+BUILD = "2026-12-19-gfs-common-levels"
 CYCLES = ("00", "06", "12", "18")
 
 # Output stem -> cfgrib filter, cfgrib data var, unit conversion, units.
@@ -64,8 +64,10 @@ VARIABLES = {
 }
 
 # --- pressure levels (isobaricInhPa) ---------------------------------------
-for _lev in (1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 150, 100, 50, 10):
+for _lev in (1000, 925, 850, 700, 600, 500, 400, 300, 250, 200, 100):
     for _base, _var, _s, _o, _u in (
+        # temperature: NOMADS var_TMP=on, cfgrib cfVarName "t" (isobaricInhPa)
+        ("t", "t", 1.0, -273.15, "degC"),
         ("rh", "r", 1.0, 0.0, "%"),
         ("u", "u", 1.0, 0.0, "m s-1"),
         ("v", "v", 1.0, 0.0, "m s-1"),
@@ -187,7 +189,9 @@ def main():
             name="data",
             attrs={"units": meta["units"], "gfs_variable": stem},
         )
-        paths = save_da_json(da, stem, outdir=a.out, decimals=2, indent=None,
+        sub = level_subdir(stem)
+        paths = save_da_json(da, stem, outdir=os.path.join(a.out, sub) if sub else a.out,
+                             decimals=2, indent=None,
                              max_bytes=int(a.max_json_mb * 1e6) if a.max_json_mb else None)
         if not isinstance(paths, list):
             paths = [paths]
