@@ -1,7 +1,7 @@
 // ─── Variable metadata ────────────────────────────────────────────────────────
 // Each key matches the value used in the data-selector dropdown (currentData).
 // "key" is the path suffix used to match; matching is done via endsWith so
-// both "../src/2m_temp" and "2m_temp" resolve correctly.
+// both "../IFS/2m_temp" and "2m_temp" resolve correctly.
 
 const VARIABLE_META = {
     '2m_temp': {
@@ -788,8 +788,70 @@ function resolveKey(currentData) {
     return best || base;
 }
 
+// Metadata for stems generated per pressure level / per source that have no
+// explicit VARIABLE_META entry: borrow the colour scale of the matching
+// 850 hPa (or surface) template and relabel with the actual level.
+function patternMeta(base) {
+    const tmpl = (k, label, unit) => {
+        const m = VARIABLE_META[k];
+        return m ? { label: label ?? m.label, unit: unit ?? m.unit, scale: m.scale } : null;
+    };
+    let m;
+    // GFS stems: t_p850, rh_p850, u_p850, v_p850, gh_p850 (GFS t is degC)
+    if ((m = base.match(/^([a-z]+)_p(\d+)$/i))) {
+        const v = m[1].toLowerCase(), lev = m[2];
+        if (v === 't') return tmpl('tmp_surf', `${lev} hPa Temperature`, 'degC');
+        if (v === 'rh') return tmpl('rh_p850', `${lev} hPa Relative Humidity`);
+        if (v === 'u') return tmpl('u_p850', `${lev} hPa U Wind`);
+        if (v === 'v') return tmpl('v_p850', `${lev} hPa V Wind`);
+        if (v === 'gh') return tmpl('gh_p850', `${lev} hPa Geopotential Height`);
+        return null;
+    }
+    // UKMO stems: temperature_on_pressure_levels_p850hPa, ...
+    if ((m = base.match(/^(.+)_on_pressure_levels_p(\d+)hPa$/i))) {
+        const v = m[1].toLowerCase(), lev = m[2];
+        const names = {
+            temperature: 'Temperature',
+            relative_humidity: 'Relative Humidity',
+            wind_speed: 'Wind Speed',
+            wind_direction: 'Wind Direction',
+        };
+        return names[v] ? tmpl(`${v}_on_pressure_levels_p850hPa`, `${lev} hPa ${names[v]}`) : null;
+    }
+    // ECMWF IFS / AIFS stems: t850, q850, w850, gh850, div850, rh850, vo850, u850, v850 (K)
+    if ((m = base.match(/^(t|q|w|gh|div|rh|vo|u|v)(\d+)$/i))) {
+        const v = m[1].toLowerCase(), lev = m[2];
+        const names = {
+            t: 'Temperature', q: 'Specific Humidity', w: 'Vertical Velocity',
+            gh: 'Geopotential Height', div: 'Divergence',
+            rh: 'Relative Humidity', vo: 'Vorticity',
+            u: 'U Wind', v: 'V Wind',
+        };
+        const srcKey = { t: '2m_temp', q: 'rh850', w: 'div850', u: 'u_p850', v: 'v_p850' }[v]
+            || `${v}850`;
+        const unit = { t: 'K', q: 'kg kg⁻¹', w: 'Pa s⁻¹' }[v];
+        return tmpl(srcKey, `${lev} hPa ${names[v]}`, unit);
+    }
+    // AIFS surface aliases (lowercase stems vs uppercase srcc keys)
+    if (base === 'cp') return tmpl('CP');
+    if (base === 'tcc') return tmpl('TCC');
+    if (base === '2m_dewpoint') return tmpl('D2M', '2m Dew Point Temperature', 'K');
+    if (base === 'sp') return tmpl('msl', 'Surface Pressure', 'hPa');
+    return null;
+}
+
 function getMeta(currentData) {
-    return VARIABLE_META[resolveKey(currentData)] || VARIABLE_META['2m_temp'];
+    const path = String(currentData || '').replace(/\\/g, '/');
+    const base = path.split('/').pop().replace(/\.json$/i, '');
+    // Pressure-level stems live in p<level>/ folders; resolve those by
+    // pattern first so e.g. u1000 does not prefix-match the surface u10 entry.
+    if (/\/p\d+\//i.test(path)) {
+        const p = patternMeta(base);
+        if (p) return p;
+    }
+    const exact = VARIABLE_META[resolveKey(currentData)];
+    if (exact) return exact;
+    return patternMeta(base) || VARIABLE_META['2m_temp'];
 }
 
 function tcColors() {
@@ -890,7 +952,8 @@ function squeezeToTimeLatLon(data) {
 
 async function fetchData(dataType) {
     const base = String(dataType).replace(/\.json$/i, '');
-    const key = base.split(/[\\/]/).pop().toLowerCase();
+    // source-aware cache key: ../IFS/p850/t850 and ../AIFS/p850/t850 differ
+    const key = base.replace(/\\/g, '/').toLowerCase();
     if (DATA_CACHE.has(key)) {
         console.log(`Cache hit: ${key}`);
         return DATA_CACHE.get(key);
@@ -901,8 +964,7 @@ async function fetchData(dataType) {
     const manifest = await res.json();
     const names = Array.isArray(manifest.parts) ? manifest.parts : [];
     console.log(`Manifest ${manifestUrl}: ${names.length} part(s)`);
-    const parts = [];
-    for (const name of names) parts.push(await fetchJson(siblingUrl(base, name)));
+    const parts = await Promise.all(names.map(name => fetchJson(siblingUrl(base, name))));
     if (!parts.length) throw new Error(`No parts listed in ${manifestUrl}`);
     const data = squeezeToTimeLatLon(parts.length > 1 ? mergeParts(parts) : parts[0]);
     DATA_CACHE.set(key, data);

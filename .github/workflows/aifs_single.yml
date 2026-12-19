@@ -1,0 +1,115 @@
+name: Download and preprocess AIFS-single
+
+on:
+  schedule:
+    # every 6 hours, ~1.5 h after each AIFS cycle (00/06/12/18 UTC);
+    # AIFS is published as soon as the forecast is produced
+    - cron: '30 1,7,13,19 * * *'
+  workflow_dispatch:  # Allows manual triggering
+
+permissions:
+  contents: write   # needed to push the generated JSON back to the repo
+
+concurrency:
+  # never let a scheduled run and a manual one fight over the same branch
+  group: aifs-single-run
+  cancel-in-progress: false
+
+jobs:
+  run-notebook:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # full history: the purge step rewrites AIFS JSON history
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'  # Specify the Python version you need
+
+      - name: Cache Python packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+      - name: Create virtual environment
+        run: |
+          python -m venv venv
+          source venv/bin/activate
+          pip install --upgrade pip
+          pip install jupyter nbconvert
+          pip install -r requirements.txt  # Install your dependencies
+      - name: pull repo
+        run: |
+          git config --global user.name "subhrajitjubu"
+          git config --global user.email "66462700+subhrajitjubu@users.noreply.github.com"
+          git pull origin main
+
+      - name: Run Jupyter Notebook
+        run: |
+          source venv/bin/activate
+          mkdir -p AIFS
+          find AIFS -type f -name '*.json' -delete
+          ipython -c "%run src/aifs_single.ipynb"
+          rm -f aifs_*.grib2* atms*.grib2*
+      - name: Commit and push changes
+        run: |
+          git config --global user.name "subhrajitjubu"
+          git config --global user.email "66462700+subhrajitjubu@users.noreply.github.com"
+          # no pull here: generated files are untracked in the root and a
+          # merge would abort on them; commit first, retry push below instead
+          moved=0
+          for d in ./p*/; do
+            [ -d "$d" ] || continue
+            lev=$(basename "$d")
+            mkdir -p "AIFS/$lev"
+            mv -f "$d"*.json "AIFS/$lev/" 2>/dev/null && moved=1
+            rmdir "$d" 2>/dev/null || true
+          done
+          if ls ./*.json 1>/dev/null 2>&1; then mv ./*.json AIFS/; moved=1; fi
+          if [ "$moved" -eq 0 ]; then echo 'No JSON produced; skipping commit.'; exit 0; fi
+          git add -A AIFS/   # -A so removed parts/manifests are staged too
+          if [ -n "$(git status --porcelain)" ]; then
+            git commit -m "Update AIFS-single JSON created by Jupyter Notebook"
+            git push origin main || {
+              echo "push rejected - retrying on top of origin/main"
+              MSG=$(git log -1 --pretty=%B)
+              git fetch origin main
+              git reset --soft FETCH_HEAD
+              git commit -qm "$MSG"
+              git push origin main
+            }
+          else
+            echo "No changes to commit."
+          fi
+
+      - name: Purge AIFS JSON history
+        # AIFS-only exception to the plain-push rule: after a successful data
+        # push, rewrite history without older AIFS JSONs so .git does not grow
+        # by one run per cycle. --force-with-lease means a concurrent push to
+        # main makes this fail safely instead of overwriting it.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          mapfile -d '' files < <(git ls-files -z -- 'AIFS/*.json')
+          if ((${#files[@]})); then
+            tar -cf /tmp/aifs-json.tar "${files[@]}"
+          else
+            echo "No AIFS JSON to purge; skipping."
+            exit 0
+          fi
+          pip install git-filter-repo
+          PRE_PURGE=$(git rev-parse HEAD)
+          git filter-repo --path-glob 'AIFS/*.json' --invert-paths --force
+          tar -xf /tmp/aifs-json.tar
+          git add -A AIFS/
+          git commit -m "Restore current AIFS JSON after history cleanup"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push origin main --force-with-lease=main:$PRE_PURGE

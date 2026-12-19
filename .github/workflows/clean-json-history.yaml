@@ -31,8 +31,8 @@ jobs:
         shell: bash
         run: |
           case "$(basename "$SOURCE_PATH")" in
-            cac_00.yaml|cac_06.yaml) echo "folder=src" >> "$GITHUB_OUTPUT";;
-            ads_oo.yaml|ads_for.yaml) echo "folder=srcc" >> "$GITHUB_OUTPUT";;
+            cac_00.yaml|cac_06.yaml) echo "folder=IFS" >> "$GITHUB_OUTPUT";;
+            ads_oo.yaml|ads_for.yaml) echo "folder=IFSc" >> "$GITHUB_OUTPUT";;
             *) echo "Unsupported workflow: $SOURCE_PATH"; exit 1;;
           esac
 

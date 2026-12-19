@@ -5,13 +5,13 @@ in the same shape and any workflow can safely read it.
 
 ## The rules
 
-1. **Generated data only.** `src/`, `srcc/*.json` (ECMWF — `srcc/IND.json` is the
+1. **Generated data only.** `IFS/`, `srcc/*.json` (ECMWF — `srcc/IND.json` is the
    exception, it's the boundary, not data), `UKMO/`, `GFS/` hold nothing but
    generated JSON. No hand-edited files in those paths.
 2. **Split layout, ≤ 12 MB for pressure-level fields.** Every variable is
    written as `<fm>_partNNofNN.json` (when large) + `<fm>_manifest.json`.
    Pressure-level fields live in a `p<level>/` sub-folder of their model
-   folder — e.g. `UKMO/p850/`, `GFS/p850/`, `src/p850/` — while surface
+   folder — e.g. `UKMO/p850/`, `GFS/p850/`, `IFS/p850/` — while surface
    fields stay at the top level. `save_json.level_subdir()` routes on write.
    GeoHEATMap loads the manifest and merges parts (parts resolve as
    siblings of the manifest). Never commit a single `<fm>.json` for a field

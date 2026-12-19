@@ -41,7 +41,7 @@ jobs:
       - name: Run Jupyter Notebook
         run: |
           source venv/bin/activate   
-          find src -type f -name '*.json' ! -name 'IND.json' -delete
+          mkdir -p IFS && find IFS -type f -name '*.json' -delete
           ipython -c "%run src/singlelevel_06.ipynb"
           rm -f atms.grib2* atms_*.grib2*
       - name: Commit and push changes
@@ -54,13 +54,13 @@ jobs:
           for d in ./p*/; do
             [ -d "$d" ] || continue
             lev=$(basename "$d")
-            mkdir -p "src/$lev"
-            mv -f "$d"*.json "src/$lev/" 2>/dev/null && moved=1
+            mkdir -p "IFS/$lev"
+            mv -f "$d"*.json "IFS/$lev/" 2>/dev/null && moved=1
             rmdir "$d" 2>/dev/null || true
           done
-          if ls ./*.json 1>/dev/null 2>&1; then mv ./*.json src/; moved=1; fi
+          if ls ./*.json 1>/dev/null 2>&1; then mv ./*.json IFS/; moved=1; fi
           if [ "$moved" -eq 0 ]; then echo 'No JSON produced; skipping commit.'; exit 0; fi
-          git add -A src/   # -A so removed parts/manifests are staged too
+          git add -A IFS/   # -A so removed parts/manifests are staged too
           if [ -n "$(git status --porcelain)" ]; then
             git commit -m "Update files created by Jupyter Notebook"
             git push origin main || {
