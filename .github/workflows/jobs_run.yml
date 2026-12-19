@@ -36,11 +36,17 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config --global user.name "subhrajitjubu"
           git config --global user.email "66462700+subhrajitjubu@users.noreply.github.com"
-          git pull --no-rebase origin main
           git add -A jobs_data.json
           if [ -z "$(git diff --cached --name-only)" ]; then
             echo "No changes to commit."
             exit 0
           fi
           git commit -m "Update MET-JOBS snapshot"
-          git push origin main
+          git push origin main || {
+            echo "push rejected - retrying on top of origin/main"
+            MSG=$(git log -1 --pretty=%B)
+            git fetch origin main
+            git reset --soft FETCH_HEAD
+            git commit -qm "$MSG"
+            git push origin main
+          }

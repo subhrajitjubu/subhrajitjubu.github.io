@@ -50,7 +50,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
-          # full history: the commit step pulls and merges before pushing
+          # full history: the commit step retries on top of origin/main if needed
           fetch-depth: 0
 
       - name: Set up Python
@@ -139,8 +139,8 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config --global user.name "subhrajitjubu"
           git config --global user.email "66462700+subhrajitjubu@users.noreply.github.com"
-          git pull --no-rebase origin main
-
+          # commit first, push second: never `git pull` into this dirty tree -
+          # untracked files just generated would be overwritten by the merge.
           # -A so files deleted at the start of the run are staged too;
           # `git add GFS/*.json` only ever matches files that still exist
           git add -A GFS/

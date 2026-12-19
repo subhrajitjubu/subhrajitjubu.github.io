@@ -48,7 +48,8 @@ jobs:
         run: |
           git config --global user.name "subhrajitjubu"
           git config --global user.email "66462700+subhrajitjubu@users.noreply.github.com"
-          git pull origin main
+          # no pull here: generated files are untracked in the root and a
+          # merge would abort on them; commit first, retry push below instead
           moved=0
           for d in ./p*/; do
             [ -d "$d" ] || continue
@@ -62,7 +63,14 @@ jobs:
           git add -A src/   # -A so removed parts/manifests are staged too
           if [ -n "$(git status --porcelain)" ]; then
             git commit -m "Update files created by Jupyter Notebook"
-            git push origin main
+            git push origin main || {
+              echo "push rejected - retrying on top of origin/main"
+              MSG=$(git log -1 --pretty=%B)
+              git fetch origin main
+              git reset --soft FETCH_HEAD
+              git commit -qm "$MSG"
+              git push origin main
+            }
           else
             echo "No changes to commit."
           fi

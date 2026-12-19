@@ -180,8 +180,8 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git config --global user.name "subhrajitjubu"
           git config --global user.email "66462700+subhrajitjubu@users.noreply.github.com"
-          git pull --no-rebase origin main
-
+          # commit first, push second: never `git pull` into this dirty tree -
+          # untracked files just generated would be overwritten by the merge.
           # -A so files deleted at the start of the run are staged too;
           # `git add UKMO/*.json` only ever matches files that still exist
           git add -A UKMO/
