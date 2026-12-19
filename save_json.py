@@ -23,6 +23,7 @@ Public API:
 import json
 import logging
 import os
+import re
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -95,6 +96,17 @@ def apply_unit_conversion(da, table=None):
 
 
 # ----------------------------------------------------------------- helpers ---
+def level_subdir(fm):
+    """Sub-folder for a pressure-level stem, "" otherwise.
+
+    rh_p850 -> p850 ; temperature_on_pressure_levels_p850hPa -> p850
+    Surface / single-level stems keep the top level.
+    """
+    m = (re.search(r"_p(\d+)(?:-\d+)*hPa$", fm)
+         or re.search(r"_p(\d+)$", fm))
+    return f"p{m.group(1)}" if m else ""
+
+
 def _iso(a):
     """datetime64 array -> ISO-8601 strings (shape preserving)."""
     a = np.asarray(a)

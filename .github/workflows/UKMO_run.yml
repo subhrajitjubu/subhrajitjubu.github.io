@@ -100,7 +100,7 @@ jobs:
           # start from a clean slate: a different number of parts would otherwise
           # leave stale *_part03of03.json files behind
           mkdir -p UKMO
-          find UKMO -maxdepth 1 -type f -name '*.json' -delete
+          find UKMO -type f -name '*.json' -delete
           # nor should JSON left in the workspace by an earlier run leak into UKMO/
           find cropped -type f -name '*.json' -delete 2>/dev/null || true
 
@@ -129,7 +129,7 @@ jobs:
             --max-lead 60
             --out ./cropped
             --merge --to-json
-            --split-levels --plevels 1000 925 850 700 600 500 400 300 250 200 150 100 50 10 \
+            --split-levels --plevels 1000 925 850 700 600 500 400 300 250 200 100\
             --periods PT01H
             --max-json-mb 3
             --workers 12
@@ -149,9 +149,16 @@ jobs:
 
           # mo_crop writes the JSON next to the NetCDF files, nested under
           # cropped/global-deterministic-10km/<run>_cropped/ - flatten it into UKMO/
+          # keep the p<level>/ sub-folders the JSON writer created
+          for d in cropped/*/*_cropped/p*/; do
+            [ -d "$d" ] || continue
+            lev=$(basename "$d")
+            mkdir -p "UKMO/$lev"
+            find "$d" -type f -name '*.json' -exec mv -f {} "UKMO/$lev/" \;
+          done
           find cropped -type f -name '*.json' -exec mv -f {} UKMO/ \;
 
-          n=$(find UKMO -maxdepth 1 -type f -name '*.json' | wc -l)
+          n=$(find UKMO -type f -name '*.json' | wc -l)
           if [ "$n" -eq 0 ]; then
             echo "no JSON was produced - failing instead of committing nothing"
             exit 1
@@ -161,7 +168,7 @@ jobs:
 
           # GitHub's web uploader refuses files over 25 MB. With --split-levels
           # and --plevels every file is far below that; warn if that ever breaks.
-          big=$(find UKMO -maxdepth 1 -type f -name '*.json' -size +25M)
+          big=$(find UKMO -type f -name '*.json' -size +25M)
           if [ -n "$big" ]; then
             echo "::warning::JSON files larger than 25 MB:"
             echo "$big"

@@ -20,7 +20,7 @@ BUILD = "2026-10-21-child-exit"
 import numpy as np
 import xarray as xr
 
-from save_json import save_da_json, _tolist, _dumps, _jsonable
+from save_json import save_da_json, level_subdir, _tolist, _dumps, _jsonable
 
 # variables that are metadata rather than data
 SKIP = {
@@ -93,6 +93,9 @@ def nc_to_json(path, outdir=None, decimals=2, indent=None, include_flag=True,
 
         stem = os.path.splitext(os.path.basename(path))[0]
         outdir = outdir or os.path.dirname(os.path.abspath(path))
+        sub = level_subdir(stem)
+        if sub:
+            outdir = os.path.join(outdir, sub)
         os.makedirs(outdir, exist_ok=True)
         t0 = time.perf_counter()
         jpath = save_da_json(da, stem, outdir=outdir, decimals=decimals,

@@ -49,7 +49,16 @@ jobs:
           git config --global user.name "subhrajitjubu"
           git config --global user.email "66462700+subhrajitjubu@users.noreply.github.com"
           git pull origin main
-          if ls ./*.json 1>/dev/null 2>&1; then mv ./*.json src/; else echo 'No JSON produced; skipping commit.'; exit 0; fi
+          moved=0
+          for d in ./p*/; do
+            [ -d "$d" ] || continue
+            lev=$(basename "$d")
+            mkdir -p "src/$lev"
+            mv -f "$d"*.json "src/$lev/" 2>/dev/null && moved=1
+            rmdir "$d" 2>/dev/null || true
+          done
+          if ls ./*.json 1>/dev/null 2>&1; then mv ./*.json src/; moved=1; fi
+          if [ "$moved" -eq 0 ]; then echo 'No JSON produced; skipping commit.'; exit 0; fi
           git add -A src/   # -A so removed parts/manifests are staged too
           if [ -n "$(git status --porcelain)" ]; then
             git commit -m "Update files created by Jupyter Notebook"
