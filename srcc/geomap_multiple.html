@@ -552,6 +552,9 @@
                     <option value="ukmo">UKMO (Global 10km)</option>
                     <option value="gfs">NOAA GFS (0.25°)</option>
 <option value="aifs">ECMWF AIFS-single</option>
+<option value="dwd">DWD ICON</option>
+<option value="gem">Canada GEM (GDPS)</option>
+<option value="arpege">Météo-France ARPEGE</option>
                 </select>
             </div>
 
@@ -706,6 +709,29 @@
         [`../AIFS/p${lev}/v${lev}`, 'V Wind'],
     ]});
 
+    const dwdPl = lev => ({ label: `${lev} hPa`, items: [
+        [`../DWD/p${lev}/t${lev}`, 'Temperature'],
+        [`../DWD/p${lev}/rh${lev}`, 'Relative Humidity'],
+        [`../DWD/p${lev}/gh${lev}`, 'Geopotential Height'],
+        [`../DWD/p${lev}/u${lev}`, 'U Wind'],
+        [`../DWD/p${lev}/v${lev}`, 'V Wind'],
+    ]});
+    const gemPl = lev => ({ label: `${lev} hPa`, items: [
+        [`../GEM/p${lev}/t${lev}`, 'Temperature'],
+        [`../GEM/p${lev}/rh${lev}`, 'Relative Humidity'],
+        [`../GEM/p${lev}/q${lev}`, 'Specific Humidity'],
+        [`../GEM/p${lev}/gh${lev}`, 'Geopotential Height'],
+        [`../GEM/p${lev}/u${lev}`, 'U Wind'],
+        [`../GEM/p${lev}/v${lev}`, 'V Wind'],
+    ]});
+    const arpegePl = lev => ({ label: `${lev} hPa`, items: [
+        [`../ARPEGE/p${lev}/t${lev}`, 'Temperature'],
+        [`../ARPEGE/p${lev}/rh${lev}`, 'Relative Humidity'],
+        [`../ARPEGE/p${lev}/gh${lev}`, 'Geopotential Height'],
+        [`../ARPEGE/p${lev}/u${lev}`, 'U Wind'],
+        [`../ARPEGE/p${lev}/v${lev}`, 'V Wind'],
+    ]});
+
     const MODEL_CONFIG = {
         ecmwf: {
             label: 'ECMWF IFS',
@@ -821,7 +847,61 @@
                 ...LEVELS11.map(aifsPl),
             ],
         },
-    }
+        dwd: {
+            label: 'DWD ICON',
+            defaultValue: '../DWD/2m_temp',
+            groups: [
+                { label: 'Surface', items: [
+                    ['../DWD/2m_temp', '2m Temperature'],
+                    ['../DWD/2m_dewpoint', '2m Dew Point'],
+                    ['../DWD/rh_surf', '2m Relative Humidity'],
+                    ['../DWD/u10', '10 m U Wind'],
+                    ['../DWD/v10', '10 m V Wind'],
+                    ['../DWD/msl', 'Mean Sea Level Pressure'],
+                    ['../DWD/sp', 'Surface Pressure'],
+                    ['../DWD/rf', 'Total Precipitation'],
+                    ['../DWD/tcc', 'Total Cloud Cover'],
+                ]},
+                ...LEVELS11.map(dwdPl),
+            ],
+        },
+        gem: {
+            label: 'Canada GEM (GDPS)',
+            defaultValue: '../GEM/2m_temp',
+            groups: [
+                { label: 'Surface', items: [
+                    ['../GEM/2m_temp', '2m Temperature'],
+                    ['../GEM/2m_dewpoint', '2m Dew Point'],
+                    ['../GEM/rh_surf', '2m Relative Humidity'],
+                    ['../GEM/u10', '10 m U Wind'],
+                    ['../GEM/v10', '10 m V Wind'],
+                    ['../GEM/msl', 'Mean Sea Level Pressure'],
+                    ['../GEM/sp', 'Surface Pressure'],
+                    ['../GEM/cp', 'Convective Precipitation'],
+                    ['../GEM/tcc', 'Total Cloud Cover'],
+                ]},
+                ...LEVELS11.map(gemPl),
+            ],
+        },
+        arpege: {
+            label: 'Météo-France ARPEGE',
+            defaultValue: '../ARPEGE/2m_temp',
+            groups: [
+                { label: 'Surface', items: [
+                    ['../ARPEGE/2m_temp', '2m Temperature'],
+                    ['../ARPEGE/2m_dewpoint', '2m Dew Point'],
+                    ['../ARPEGE/rh_surf', '2m Relative Humidity'],
+                    ['../ARPEGE/u10', '10 m U Wind'],
+                    ['../ARPEGE/v10', '10 m V Wind'],
+                    ['../ARPEGE/msl', 'Mean Sea Level Pressure'],
+                    ['../ARPEGE/sp', 'Surface Pressure'],
+                    ['../ARPEGE/rf', 'Total Precipitation'],
+                    ['../ARPEGE/CAPE', 'CAPE'],
+                ]},
+                ...LEVELS11.map(arpegePl),
+            ],
+        },
+    };
 
     const modelSelector = document.getElementById('model-selector');
     const dataSelector  = document.getElementById('data-selector');
