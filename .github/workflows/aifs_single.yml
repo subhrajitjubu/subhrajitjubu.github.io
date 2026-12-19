@@ -88,28 +88,28 @@ jobs:
             echo "No changes to commit."
           fi
 
-      - name: Purge AIFS JSON history
-        # AIFS-only exception to the plain-push rule: after a successful data
-        # push, rewrite history without older AIFS JSONs so .git does not grow
-        # by one run per cycle. --force-with-lease means a concurrent push to
-        # main makes this fail safely instead of overwriting it.
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          mapfile -d '' files < <(git ls-files -z -- 'AIFS/*.json')
-          if ((${#files[@]})); then
-            tar -cf /tmp/aifs-json.tar "${files[@]}"
-          else
-            echo "No AIFS JSON to purge; skipping."
-            exit 0
-          fi
-          pip install git-filter-repo
-          PRE_PURGE=$(git rev-parse HEAD)
-          git filter-repo --path-glob 'AIFS/*.json' --invert-paths --force
-          tar -xf /tmp/aifs-json.tar
-          git add -A AIFS/
-          git commit -m "Restore current AIFS JSON after history cleanup"
-          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push origin main --force-with-lease=main:$PRE_PURGE
+      # - name: Purge AIFS JSON history
+      #   # AIFS-only exception to the plain-push rule: after a successful data
+      #   # push, rewrite history without older AIFS JSONs so .git does not grow
+      #   # by one run per cycle. --force-with-lease means a concurrent push to
+      #   # main makes this fail safely instead of overwriting it.
+      #   env:
+      #     GH_TOKEN: ${{ github.token }}
+      #   run: |
+      #     set -euo pipefail
+      #     git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      #     mapfile -d '' files < <(git ls-files -z -- 'AIFS/*.json')
+      #     if ((${#files[@]})); then
+      #       tar -cf /tmp/aifs-json.tar "${files[@]}"
+      #     else
+      #       echo "No AIFS JSON to purge; skipping."
+      #       exit 0
+      #     fi
+      #     pip install git-filter-repo
+      #     PRE_PURGE=$(git rev-parse HEAD)
+      #     git filter-repo --path-glob 'AIFS/*.json' --invert-paths --force
+      #     tar -xf /tmp/aifs-json.tar
+      #     git add -A AIFS/
+      #     git commit -m "Restore current AIFS JSON after history cleanup"
+      #     git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+      #     git push origin main --force-with-lease=main:$PRE_PURGE
