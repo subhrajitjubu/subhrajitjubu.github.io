@@ -13,3 +13,4 @@ colormaps
 orjson
 h5py
 netCDF4
+scipy

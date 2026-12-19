@@ -1,0 +1,89 @@
+name: Download and preprocess DWD ICON
+
+on:
+  schedule:
+    # every 6 hours, ~4 h after each ICON cycle (00/06/12/18 UTC);
+    # global ICON dissemination takes a few hours, and the notebook also
+    # falls back to earlier runs until a complete one is published
+    - cron: '0 4,10,16,22 * * *'
+  workflow_dispatch:  # Allows manual triggering
+
+permissions:
+  contents: write   # needed to push the generated JSON back to the repo
+
+concurrency:
+  # never let a scheduled run and a manual one fight over the same branch
+  group: dwd-icon-run
+  cancel-in-progress: false
+
+jobs:
+  run-notebook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'  # Specify the Python version you need
+
+      - name: Cache Python packages
+        uses: actions/cache@v5
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles('**/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+      - name: Create virtual environment
+        run: |
+          python -m venv venv
+          source venv/bin/activate
+          pip install --upgrade pip
+          pip install jupyter nbconvert
+          pip install -r requirements.txt  # Install your dependencies
+      - name: pull repo
+        run: |
+          git config --global user.name "subhrajitjubu"
+          git config --global user.email "66462700+subhrajitjubu@users.noreply.github.com"
+          git pull origin main
+
+      - name: Run Jupyter Notebook
+        run: |
+          source venv/bin/activate
+          mkdir -p DWD
+          find DWD -type f -name '*.json' -delete
+          ipython -c "%run src/dwd_icon.ipynb"
+          rm -rf icon_work
+      - name: Commit and push changes
+        run: |
+          git config --global user.name "subhrajitjubu"
+          git config --global user.email "66462700+subhrajitjubu@users.noreply.github.com"
+          # no pull here: generated files are untracked in the root and a
+          # merge would abort on them; commit first, retry push below instead
+          moved=0
+          for d in ./p*/; do
+            [ -d "$d" ] || continue
+            lev=$(basename "$d")
+            mkdir -p "DWD/$lev"
+            mv -f "$d"*.json "DWD/$lev/" 2>/dev/null && moved=1
+            rmdir "$d" 2>/dev/null || true
+          done
+          if ls ./*.json 1>/dev/null 2>&1; then mv ./*.json DWD/; moved=1; fi
+          if [ "$moved" -eq 0 ]; then echo 'No JSON produced; skipping commit.'; exit 0; fi
+          git add -A DWD/   # -A so removed parts/manifests are staged too
+          if [ -n "$(git status --porcelain)" ]; then
+            git commit -m "Update DWD ICON JSON created by Jupyter Notebook"
+            git push origin main || {
+              echo "push rejected - retrying on top of origin/main"
+              MSG=$(git log -1 --pretty=%B)
+              git fetch origin main
+              git reset --soft FETCH_HEAD
+              git commit -qm "$MSG"
+              git push origin main
+            }
+          else
+            echo "No changes to commit."
+          fi
