@@ -71,7 +71,12 @@ jobs:
             mv -f "$d"*.json "DWD/$lev/" 2>/dev/null && moved=1
             rmdir "$d" 2>/dev/null || true
           done
-          if ls ./*.json 1>/dev/null 2>&1; then mv ./*.json DWD/; moved=1; fi
+          for f in ./*.json; do
+            [ -e "$f" ] || continue
+            # jobs_data.json belongs to the Jobs snapshot, never to a model folder
+            [ "$(basename "$f")" = "jobs_data.json" ] && continue
+            mv -f "$f" DWD/; moved=1
+          done
           if [ "$moved" -eq 0 ]; then echo 'No JSON produced; skipping commit.'; exit 0; fi
           git add -A DWD/   # -A so removed parts/manifests are staged too
           if [ -n "$(git status --porcelain)" ]; then
