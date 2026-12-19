@@ -1,0 +1,23 @@
+{
+    "fm": "div700",
+    "count": 16,
+    "max_mb": 3.0,
+    "parts": [
+        "div700_part01of16.json",
+        "div700_part02of16.json",
+        "div700_part03of16.json",
+        "div700_part04of16.json",
+        "div700_part05of16.json",
+        "div700_part06of16.json",
+        "div700_part07of16.json",
+        "div700_part08of16.json",
+        "div700_part09of16.json",
+        "div700_part10of16.json",
+        "div700_part11of16.json",
+        "div700_part12of16.json",
+        "div700_part13of16.json",
+        "div700_part14of16.json",
+        "div700_part15of16.json",
+        "div700_part16of16.json"
+    ]
+}

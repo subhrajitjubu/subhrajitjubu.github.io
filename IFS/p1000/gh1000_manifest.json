@@ -1,0 +1,31 @@
+{
+    "fm": "gh1000",
+    "count": 24,
+    "max_mb": 3.0,
+    "parts": [
+        "gh1000_part01of24.json",
+        "gh1000_part02of24.json",
+        "gh1000_part03of24.json",
+        "gh1000_part04of24.json",
+        "gh1000_part05of24.json",
+        "gh1000_part06of24.json",
+        "gh1000_part07of24.json",
+        "gh1000_part08of24.json",
+        "gh1000_part09of24.json",
+        "gh1000_part10of24.json",
+        "gh1000_part11of24.json",
+        "gh1000_part12of24.json",
+        "gh1000_part13of24.json",
+        "gh1000_part14of24.json",
+        "gh1000_part15of24.json",
+        "gh1000_part16of24.json",
+        "gh1000_part17of24.json",
+        "gh1000_part18of24.json",
+        "gh1000_part19of24.json",
+        "gh1000_part20of24.json",
+        "gh1000_part21of24.json",
+        "gh1000_part22of24.json",
+        "gh1000_part23of24.json",
+        "gh1000_part24of24.json"
+    ]
+}

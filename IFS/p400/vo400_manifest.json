@@ -1,0 +1,23 @@
+{
+    "fm": "vo400",
+    "count": 16,
+    "max_mb": 3.0,
+    "parts": [
+        "vo400_part01of16.json",
+        "vo400_part02of16.json",
+        "vo400_part03of16.json",
+        "vo400_part04of16.json",
+        "vo400_part05of16.json",
+        "vo400_part06of16.json",
+        "vo400_part07of16.json",
+        "vo400_part08of16.json",
+        "vo400_part09of16.json",
+        "vo400_part10of16.json",
+        "vo400_part11of16.json",
+        "vo400_part12of16.json",
+        "vo400_part13of16.json",
+        "vo400_part14of16.json",
+        "vo400_part15of16.json",
+        "vo400_part16of16.json"
+    ]
+}

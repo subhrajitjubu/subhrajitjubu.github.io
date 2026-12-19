@@ -1,0 +1,19 @@
+{
+    "fm": "msl",
+    "count": 12,
+    "max_mb": 3.0,
+    "parts": [
+        "msl_part01of12.json",
+        "msl_part02of12.json",
+        "msl_part03of12.json",
+        "msl_part04of12.json",
+        "msl_part05of12.json",
+        "msl_part06of12.json",
+        "msl_part07of12.json",
+        "msl_part08of12.json",
+        "msl_part09of12.json",
+        "msl_part10of12.json",
+        "msl_part11of12.json",
+        "msl_part12of12.json"
+    ]
+}

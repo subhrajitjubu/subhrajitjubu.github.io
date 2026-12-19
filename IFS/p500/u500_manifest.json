@@ -1,0 +1,23 @@
+{
+    "fm": "u500",
+    "count": 16,
+    "max_mb": 3.0,
+    "parts": [
+        "u500_part01of16.json",
+        "u500_part02of16.json",
+        "u500_part03of16.json",
+        "u500_part04of16.json",
+        "u500_part05of16.json",
+        "u500_part06of16.json",
+        "u500_part07of16.json",
+        "u500_part08of16.json",
+        "u500_part09of16.json",
+        "u500_part10of16.json",
+        "u500_part11of16.json",
+        "u500_part12of16.json",
+        "u500_part13of16.json",
+        "u500_part14of16.json",
+        "u500_part15of16.json",
+        "u500_part16of16.json"
+    ]
+}

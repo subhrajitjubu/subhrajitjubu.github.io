@@ -1,0 +1,23 @@
+{
+    "fm": "div300",
+    "count": 16,
+    "max_mb": 3.0,
+    "parts": [
+        "div300_part01of16.json",
+        "div300_part02of16.json",
+        "div300_part03of16.json",
+        "div300_part04of16.json",
+        "div300_part05of16.json",
+        "div300_part06of16.json",
+        "div300_part07of16.json",
+        "div300_part08of16.json",
+        "div300_part09of16.json",
+        "div300_part10of16.json",
+        "div300_part11of16.json",
+        "div300_part12of16.json",
+        "div300_part13of16.json",
+        "div300_part14of16.json",
+        "div300_part15of16.json",
+        "div300_part16of16.json"
+    ]
+}

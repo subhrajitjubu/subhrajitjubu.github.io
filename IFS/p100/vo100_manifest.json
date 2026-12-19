@@ -1,0 +1,23 @@
+{
+    "fm": "vo100",
+    "count": 16,
+    "max_mb": 3.0,
+    "parts": [
+        "vo100_part01of16.json",
+        "vo100_part02of16.json",
+        "vo100_part03of16.json",
+        "vo100_part04of16.json",
+        "vo100_part05of16.json",
+        "vo100_part06of16.json",
+        "vo100_part07of16.json",
+        "vo100_part08of16.json",
+        "vo100_part09of16.json",
+        "vo100_part10of16.json",
+        "vo100_part11of16.json",
+        "vo100_part12of16.json",
+        "vo100_part13of16.json",
+        "vo100_part14of16.json",
+        "vo100_part15of16.json",
+        "vo100_part16of16.json"
+    ]
+}

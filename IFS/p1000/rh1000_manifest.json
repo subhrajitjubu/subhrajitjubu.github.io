@@ -1,0 +1,23 @@
+{
+    "fm": "rh1000",
+    "count": 16,
+    "max_mb": 3.0,
+    "parts": [
+        "rh1000_part01of16.json",
+        "rh1000_part02of16.json",
+        "rh1000_part03of16.json",
+        "rh1000_part04of16.json",
+        "rh1000_part05of16.json",
+        "rh1000_part06of16.json",
+        "rh1000_part07of16.json",
+        "rh1000_part08of16.json",
+        "rh1000_part09of16.json",
+        "rh1000_part10of16.json",
+        "rh1000_part11of16.json",
+        "rh1000_part12of16.json",
+        "rh1000_part13of16.json",
+        "rh1000_part14of16.json",
+        "rh1000_part15of16.json",
+        "rh1000_part16of16.json"
+    ]
+}

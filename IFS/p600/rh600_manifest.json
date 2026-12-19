@@ -1,0 +1,23 @@
+{
+    "fm": "rh600",
+    "count": 16,
+    "max_mb": 3.0,
+    "parts": [
+        "rh600_part01of16.json",
+        "rh600_part02of16.json",
+        "rh600_part03of16.json",
+        "rh600_part04of16.json",
+        "rh600_part05of16.json",
+        "rh600_part06of16.json",
+        "rh600_part07of16.json",
+        "rh600_part08of16.json",
+        "rh600_part09of16.json",
+        "rh600_part10of16.json",
+        "rh600_part11of16.json",
+        "rh600_part12of16.json",
+        "rh600_part13of16.json",
+        "rh600_part14of16.json",
+        "rh600_part15of16.json",
+        "rh600_part16of16.json"
+    ]
+}

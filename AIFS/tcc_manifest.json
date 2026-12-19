@@ -1,0 +1,8 @@
+{
+    "fm": "tcc",
+    "count": 1,
+    "max_mb": 12.0,
+    "parts": [
+        "tcc.json"
+    ]
+}

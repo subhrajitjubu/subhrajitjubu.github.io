@@ -1,0 +1,31 @@
+{
+    "fm": "gh300",
+    "count": 24,
+    "max_mb": 3.0,
+    "parts": [
+        "gh300_part01of24.json",
+        "gh300_part02of24.json",
+        "gh300_part03of24.json",
+        "gh300_part04of24.json",
+        "gh300_part05of24.json",
+        "gh300_part06of24.json",
+        "gh300_part07of24.json",
+        "gh300_part08of24.json",
+        "gh300_part09of24.json",
+        "gh300_part10of24.json",
+        "gh300_part11of24.json",
+        "gh300_part12of24.json",
+        "gh300_part13of24.json",
+        "gh300_part14of24.json",
+        "gh300_part15of24.json",
+        "gh300_part16of24.json",
+        "gh300_part17of24.json",
+        "gh300_part18of24.json",
+        "gh300_part19of24.json",
+        "gh300_part20of24.json",
+        "gh300_part21of24.json",
+        "gh300_part22of24.json",
+        "gh300_part23of24.json",
+        "gh300_part24of24.json"
+    ]
+}

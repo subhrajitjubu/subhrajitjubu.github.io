@@ -1,0 +1,14 @@
+{
+    "fm": "rf",
+    "count": 7,
+    "max_mb": 3.0,
+    "parts": [
+        "rf_part01of07.json",
+        "rf_part02of07.json",
+        "rf_part03of07.json",
+        "rf_part04of07.json",
+        "rf_part05of07.json",
+        "rf_part06of07.json",
+        "rf_part07of07.json"
+    ]
+}

@@ -1,0 +1,23 @@
+{
+    "fm": "v250",
+    "count": 16,
+    "max_mb": 3.0,
+    "parts": [
+        "v250_part01of16.json",
+        "v250_part02of16.json",
+        "v250_part03of16.json",
+        "v250_part04of16.json",
+        "v250_part05of16.json",
+        "v250_part06of16.json",
+        "v250_part07of16.json",
+        "v250_part08of16.json",
+        "v250_part09of16.json",
+        "v250_part10of16.json",
+        "v250_part11of16.json",
+        "v250_part12of16.json",
+        "v250_part13of16.json",
+        "v250_part14of16.json",
+        "v250_part15of16.json",
+        "v250_part16of16.json"
+    ]
+}
