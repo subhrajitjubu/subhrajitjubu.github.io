@@ -8,7 +8,7 @@ in the same shape and any workflow can safely read it.
 1. **Generated data only.** `src/`, `srcc/*.json` (ECMWF — `srcc/IND.json` is the
    exception, it's the boundary, not data), `UKMO/`, `GFS/` hold nothing but
    generated JSON. No hand-edited files in those paths.
-2. **Split layout, ≤ 3 MB for pressure-level fields.** Every variable is
+2. **Split layout, ≤ 12 MB for pressure-level fields.** Every variable is
    written as `<fm>_partNNofNN.json` (when large) + `<fm>_manifest.json`.
    Pressure-level fields live in a `p<level>/` sub-folder of their model
    folder — e.g. `UKMO/p850/`, `GFS/p850/`, `src/p850/` — while surface

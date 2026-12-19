@@ -131,7 +131,7 @@ jobs:
             --merge --to-json
             --split-levels --plevels 1000 925 850 700 600 500 400 300 250 200 100\
             --periods PT01H
-            --max-json-mb 3
+            --max-json-mb 12
             --workers 12
             --vars "$VARS"
           )

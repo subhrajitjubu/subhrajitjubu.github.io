@@ -442,7 +442,7 @@ def main():
                     help="leave files that already exist alone (resumable)")
     ap.add_argument("--to-json", action="store_true",
                     help="also write a .json next to each cropped NetCDF")
-    ap.add_argument("--max-json-mb", type=float, default=15.0,
+    ap.add_argument("--max-json-mb", type=float, default=12.0,
                     help="with --to-json, split each output into parts no bigger "
                          "than this many MB (0 = never split). Default 15 MB, "
                          "safely under GitHub's 25 MB file limit.")

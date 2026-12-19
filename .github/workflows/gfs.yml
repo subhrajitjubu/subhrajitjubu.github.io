@@ -115,7 +115,7 @@ jobs:
             --date "$YMD" --cycle "$CYCLE" \
             --max-lead 72 --lead-every 1 \
             --vars "$VARS" \
-            --out GFS --max-json-mb 3
+            --out GFS --max-json-mb 12
 
           n=$(find GFS -type f -name '*.json' | wc -l)
           if [ "$n" -eq 0 ]; then
@@ -125,7 +125,7 @@ jobs:
           echo "$n JSON file(s) in GFS/"
           du -sh GFS/
 
-          # GitHub's web uploader refuses files over 25 MB. --max-json-mb 15
+          # GitHub's web uploader refuses files over 25 MB. --max-json-mb 12
           # keeps every part below that; warn if that ever breaks.
           big=$(find GFS -type f -name '*.json' -size +25M)
           if [ -n "$big" ]; then

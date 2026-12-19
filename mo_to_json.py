@@ -52,7 +52,7 @@ def pick_data_var(ds):
 
 def nc_to_json(path, outdir=None, decimals=2, indent=None, include_flag=True,
                drop_time_dim=True, extra_vars=None, quiet=False, convert_units=True,
-               max_mb=15.0):
+               max_mb=12.0):
     """Convert one NetCDF to JSON. Returns the JSON path (or list of paths)."""
     ds = open_nc(path)
     try:
@@ -130,7 +130,7 @@ def main():
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--no-convert-units", action="store_true",
                     help="keep native units (K, m, m s-1) instead of degC / mm / mm h-1")
-    ap.add_argument("--max-mb", type=float, default=15.0,
+    ap.add_argument("--max-mb", type=float, default=12.0,
                     help="split each output into parts no bigger than this many MB "
                          "along the time axis (0 = never split). Default 15 MB, "
                          "comfortably under GitHub's 25 MB file limit.")

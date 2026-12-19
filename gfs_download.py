@@ -136,7 +136,7 @@ def main():
                     help="forecast hours to keep (hourly to 72 h = 3 days)")
     ap.add_argument("--lead-every", type=int, default=1,
                     help="keep every Nth hourly step (1 = hourly)")
-    ap.add_argument("--max-json-mb", type=float, default=15.0)
+    ap.add_argument("--max-json-mb", type=float, default=12.0)
     ap.add_argument("--skip-download", action="store_true",
                     help="skip the curl downloader, process GRIBs already in --out")
     ap.add_argument("--keep-grib", action="store_true",
