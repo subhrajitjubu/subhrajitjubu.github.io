@@ -5,11 +5,58 @@ on:
     - cron: '0 18 * * *'  # This runs every day at 10:00 UTC
   workflow_dispatch:  # Allows manual triggering
 
+permissions:
+  contents: write   # needed to push the generated JSON back to the repo
+  actions: read     # needed to check whether another run is in progress
+
 jobs:
   run-notebook:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Wait for other workflow runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Every model pipeline writes to main; if an older run is still in
+          # progress, wait 30 minutes and check again instead of racing it.
+          # Tie-break on (created_at, run id) so two simultaneous runs never
+          # wait on each other: only the newer one waits.
+          for attempt in $(seq 1 4); do
+            out=$(python3 - <<'PY'
+          import json, os, urllib.request
+          token = os.environ['GH_TOKEN']
+          repo = os.environ['GITHUB_REPOSITORY']
+          me = int(os.environ['GITHUB_RUN_ID'])
+          def get(url):
+              req = urllib.request.Request(url, headers={
+                  'Authorization': f'Bearer {token}',
+                  'Accept': 'application/vnd.github+json',
+                  'User-Agent': 'model-run-gate'})
+              with urllib.request.urlopen(req, timeout=30) as r:
+                  return json.load(r)
+          mine = get(f'https://api.github.com/repos/{repo}/actions/runs/{me}')
+          runs = get(f'https://api.github.com/repos/{repo}/actions/runs?per_page=100')['workflow_runs']
+          skip = ('pages build and deployment',)
+          older = [r for r in runs
+                   if r['id'] != me and r['name'] not in skip
+                   and r['status'] in ('in_progress', 'queued')
+                   and (r['created_at'], r['id']) < (mine['created_at'], me)]
+          for r in older[:6]:
+              print(' busy:', r['name'], r['status'])
+          print(len(older))
+          PY
+            )
+            echo "$out" | grep -v '^[0-9]*$' || true
+            busy=$(echo "$out" | tail -1)
+            if [ "$busy" -eq 0 ]; then
+              echo "no older workflow run in progress"
+              exit 0
+            fi
+            echo "$busy older workflow run(s) in progress - retrying in 30 minutes (attempt $attempt/4)"
+            sleep $((1800 + RANDOM % 120))
+          done
+          echo "still busy after 2 hours - skipping this run"
       - name: Checkout repository
         uses: actions/checkout@v5
         with:
