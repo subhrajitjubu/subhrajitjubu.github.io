@@ -388,7 +388,7 @@
                 const lonIdx = findNearestIndex(lon, lonArr);
                 if (latIdx === null || lonIdx === null) return null;
                 const d2mValues = data.data.map(row => parseFloat(row[latIdx][lonIdx].toFixed(1)));
-                return { d2m: d2mValues, labels: data.coords?.valid_time?.data || data.coords?.time?.data };
+                return { d2m: d2mValues, labels: timeCoordArr(data) };
             } catch (err) {
                 console.warn("D2M fetch error:", err);
                 return null;
@@ -405,7 +405,7 @@
                 const lonIdx = findNearestIndex(lon, lonArr);
                 if (latIdx === null || lonIdx === null) return null;
                 const pm10Values = data.data.map(row => parseFloat(row[latIdx][lonIdx].toFixed(0)));
-                return { pm10: pm10Values, labels: data.coords?.valid_time?.data || data.coords?.time?.data };
+                return { pm10: pm10Values, labels: timeCoordArr(data) };
             } catch (err) {
                 console.warn("PM10 fetch error:", err);
                 return null;
@@ -422,7 +422,7 @@
                 const lonIdx = findNearestIndex(lon, lonArr);
                 if (latIdx === null || lonIdx === null) return null;
                 const pm25Values = data.data.map(row => parseFloat(row[latIdx][lonIdx].toFixed(0)));
-                return { pm25: pm25Values, labels: data.coords?.valid_time?.data || data.coords?.time?.data };
+                return { pm25: pm25Values, labels: timeCoordArr(data) };
             } catch (err) {
                 console.warn("PM2.5 fetch error:", err);
                 return null;
@@ -431,6 +431,23 @@
 
         function coordArr(value) {
             return Array.isArray(value) ? value : (value && value.data) || [];
+        }
+
+        // Time axis may be valid_time/time (UKMO, ADS) or step (ARPEGE, GFS, ...).
+        function timeCoordArr(data) {
+            const coords = data.coords || {};
+            const frameCount = Array.isArray(data.data) ? data.data.length : 0;
+            const candidates = [];
+            for (const key of ['valid_time', 'time', 'step']) {
+                if (!coords[key]) continue;
+                let arr = coordArr(coords[key]);
+                if (!Array.isArray(arr)) arr = [arr];
+                if (arr.length) candidates.push(arr);
+            }
+            if (!candidates.length) return [];
+            return candidates.find(a => a.length === frameCount)
+                || candidates.find(a => a.length > 1)
+                || candidates[0];
         }
 
         // ========== EXISTING DATA FETCHERS (MODEL DATA REPOS) ==========
@@ -531,7 +548,7 @@
             if (latIdx === null || lonIdx === null) throw new Error('Lat/Lon out of ECMWF bounds');
             const tempsKelvin = data.data.map(row => row[latIdx][lonIdx]);
             const temps = tempsKelvin.map(k => parseFloat((k - 273.15).toFixed(1)));
-            return { labels: data.coords.valid_time.data, temperatures: temps };
+            return { labels: timeCoordArr(data), temperatures: temps };
         }
 
         async function getrfDataECMWF(lat, lon) {
@@ -563,7 +580,7 @@
             if (latIdx === null || lonIdx === null) throw new Error('Lat/Lon out of UKMO bounds');
             // UKMO data already in degC (converted from K)
             const temps = data.data.map(row => parseFloat(row[latIdx][lonIdx].toFixed(1)));
-            return { labels: coordArr(data.coords.time), temperatures: temps };
+            return { labels: timeCoordArr(data), temperatures: temps };
         }
 
         async function getrfDataUKMO(lat, lon) {
@@ -598,7 +615,7 @@
             const lonIdx = findNearestIndex(lon, lonArr);
             if (latIdx === null || lonIdx === null) throw new Error('Lat/Lon out of GFS bounds');
             const temps = data.data.map(row => parseFloat(row[latIdx][lonIdx].toFixed(1)));
-            return { labels: coordArr(data.coords.time).map(t => 'T+' + t + 'h'), temperatures: temps };
+            return { labels: timeCoordArr(data).map(t => 'T+' + t + 'h'), temperatures: temps };
         }
 
         async function getrfDataGFS(lat, lon) {

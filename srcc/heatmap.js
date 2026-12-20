@@ -955,6 +955,25 @@ function coordArr(value) {
     return Array.isArray(value) ? value : (value && value.data) || [];
 }
 
+// Models name the time axis differently: UKMO/ADS use valid_time or time,
+// while ARPEGE/DWD/GEM/ECMWF write forecast steps under `step`. Prefer the
+// coordinate whose length matches the frame count so scalar time coords do
+// not shadow the real step axis.
+function pickTimeCoord(coords, frameCount) {
+    const c = coords || {};
+    const candidates = [];
+    for (const key of ['valid_time', 'time', 'step']) {
+        if (!c[key]) continue;
+        let arr = coordArr(c[key]);
+        if (!Array.isArray(arr)) arr = [arr];
+        if (arr.length) candidates.push(arr);
+    }
+    if (!candidates.length) return [];
+    return candidates.find(a => a.length === frameCount)
+        || candidates.find(a => a.length > 1)
+        || candidates[0];
+}
+
 // Concatenate parts along the time axis — frames appended, and any coord whose
 // per-part length equals that part's frame count is concatenated too.
 // latitude/longitude and scalar coords are left untouched.
@@ -1499,7 +1518,7 @@ async function loadData() {
         CURR.topology = topology;
         CURR.rings = buildRings(topology);
         CURR.meta = getMeta(currentData);
-        CURR.timeData = coordArr(data.coords.valid_time || data.coords.time);
+        CURR.timeData = pickTimeCoord(data.coords, Array.isArray(data.data) ? data.data.length : 0);
         if (!CURR.timeData.length) throw new Error('no time coordinates in ' + currentData);
         CURR.timeIndex = Math.min(Math.max(0, previousTimeIndex), CURR.timeData.length - 1);
 
