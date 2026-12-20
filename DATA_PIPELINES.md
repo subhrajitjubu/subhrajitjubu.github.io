@@ -60,9 +60,10 @@ run the copies in the per-model data repos, not these.
    `<fm>_partNNofNN.json` (when large) + `<fm>_manifest.json`. Pressure-level
    fields live in a `p<level>/` sub-folder of their model folder — e.g.
    `IFS/p850/`, `GFS/p850/`, `UKMO/p850/` — while surface fields stay at the
-   top level. The viewer loads the manifest and fetches parts as siblings of
-   the manifest. Never commit a single `<fm>.json` for a field that exceeds the
-   budget.
+   top level. The viewer loads the manifest and resolves each part against the
+   model folder root (falling back to the manifest's directory), so pressure
+   level manifests stored in `p<level>/` can list `p<level>/<field>.json`.
+   Never commit a single `<fm>.json` for a field that exceeds the budget.
 3. **Common levels and box.** GFS/UKMO/ECMWF (IFS, AIFS, ADS) use the 11
    pressure levels `1000 925 850 700 600 500 400 300 250 200 100` hPa over
    lon 40–120 °E, lat 0–40 °N. DWD ICON is 0.1°, GEM native 0.15°, ARPEGE
@@ -81,7 +82,8 @@ run the copies in the per-model data repos, not these.
 ## History and size
 
 History growth is isolated per model repo, and each run only replaces its own
-JSON. If a data repo's `.git` grows too large, rewrite that repo's history
-alone (e.g. `git filter-repo --path-glob '<DATA_FOLDER>/*.json' --invert-paths`
-then force-push with `--force-with-lease`) or reset it to a single fresh commit.
-No history rewriting is ever needed in the site repository.
+JSON. Every data repo also has `reset-history.yml`, scheduled every 10 days at
+23:00 UTC (`0 23 */10 * *`) and manually dispatchable. It creates a fresh
+orphan commit with the current files and force-pushes `main`, and shares the
+model's concurrency group so it never rewrites history mid-run. The site
+repo's `reset-history.yaml` remains manual.
