@@ -130,7 +130,8 @@ jobs:
               echo "push rejected - retrying on top of origin/main"
               MSG=$(git log -1 --pretty=%B)
               git fetch origin main
-              git reset --soft FETCH_HEAD
+              git reset --mixed FETCH_HEAD
+              git add -A AIFS/
               git commit -qm "$MSG"
               git push origin main
             }
