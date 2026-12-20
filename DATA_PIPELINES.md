@@ -87,6 +87,15 @@ run the copies in the per-model data repos, not these.
    `cancel-in-progress: false`). No cross-repo wait gate is needed because no
    two models share a branch anymore.
 
+## Units
+
+Rainfall/precipitation fields are written in `mm` (amounts) and `mm h-1`
+(rates); every JSON carries the matching `units` attribute. Source units
+differ per model: Met Office LWE is metres (`m`, `m s-1`), ECMWF IFS `tp` is
+metres, while GFS, DWD ICON, GEM, ARPEGE and ECMWF AIFS accumulate in
+`kg m-2` (numerically mm). Apply the factor for the GRIB's own unit - never a
+fixed x1000 - and keep the attribute in sync with the scaled values.
+
 ## History and size
 
 History growth is isolated per model repo, and each run only replaces its own

@@ -53,12 +53,14 @@ VARIABLES = {
                        "tmax", 1.0, -273.15, "degC"),
     "tmin_surf": _surf({"typeOfLevel": "heightAboveGround", "stepType": "min", "level": 2},
                        "tmin", 1.0, -273.15, "degC"),
+    # GFS precipitation is kg m-2, numerically mm: no scale factor.
     "apcp": _surf({"typeOfLevel": "surface", "stepType": "accum"},
-                  "acpcp", 1000.0, 0.0, "mm"),
+                  "acpcp", 1.0, 0.0, "mm"),
+    # PRATE/CPRAT are kg m-2 s-1 (= mm s-1): x3600 -> mm h-1.
     "prate": _surf({"typeOfLevel": "surface", "stepType": "avg"},
-                   "prate", 3.6e6, 0.0, "mm h-1"),
+                   "prate", 3600.0, 0.0, "mm h-1"),
     "cprat": _surf({"typeOfLevel": "surface", "stepType": "avg"},
-                   "cpr", 3.6e6, 0.0, "mm h-1"),
+                   "cpr", 3600.0, 0.0, "mm h-1"),
     "tcdc": _surf({"typeOfLevel": "atmosphere", "stepType": "instant"},
                   "tcc", 1.0, 0.0, "%"),
 }
