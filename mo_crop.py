@@ -19,7 +19,8 @@ Examples
   # 12Z run (the cycle that carries the full 0-168 h forecast)
   python mo_crop.py --run 20261019T1200Z --vars wind_speed_at_10m --out ./cropped
 """
-import argparse, atexit, io, os, re, sys, time, json, glob, subprocess
+import argparse, atexit, io, os, re, sys, time, json, glob, subprocess, http.client, threading
+import urllib.parse
 import urllib.request
 import numpy as np
 import h5py
@@ -31,10 +32,81 @@ import mo_vars
 FN = re.compile(r"^(\d{8}T\d{4})Z-PT(\d+)H\d+M-(.+)\.nc$")
 # Printed at startup and checked by the workflow, so a run can never silently
 # use an older copy of this file again.
-BUILD = "2026-10-21-json-subprocess"
+BUILD = "2026-12-20-json-subprocess-keepalive"
 WINDOW = 512 * 1024          # read-ahead window per HTTP Range request
 SKIP_ATTRS = {"CLASS", "NAME", "DIMENSION_SCALE", "DIMENSION_LIST", "REFERENCE_LIST",
               "_Netcdf4Dimid", "_Netcdf4Coordinates", "_FillValue"}
+
+
+# ------------------------------------------------------------------- http ---
+# One keep-alive connection per host per worker process. The S3 bucket serves
+# tens of thousands of small Range requests per run; opening a fresh TLS
+# connection for each one dominated wall time (~0.7 s/request, 80 min/run).
+_TLS = threading.local()
+
+
+def _conn_key(url):
+    u = urllib.parse.urlsplit(url)
+    return (u.scheme, u.hostname, u.port)
+
+
+def _http_conn(url):
+    u = urllib.parse.urlsplit(url)
+    key = _conn_key(url)
+    conns = getattr(_TLS, "conns", None)
+    if conns is None:
+        conns = _TLS.conns = {}
+    conn = conns.get(key)
+    if conn is None:
+        cls = (http.client.HTTPSConnection if u.scheme == "https"
+               else http.client.HTTPConnection)
+        conn = cls(u.hostname, u.port, timeout=300)
+        conn._wx_reused = False
+        conns[key] = conn
+    path = u.path + ("?" + u.query if u.query else "")
+    return conn, path
+
+
+def _http_close(url):
+    conns = getattr(_TLS, "conns", None)
+    if not conns:
+        return
+    conn = conns.pop(_conn_key(url), None)
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _http_request(url, method="GET", headers=None):
+    """Keep-alive request -> (status, lower-case headers, body).
+
+    A connection that the server already closed (stale keep-alive) is retried
+    once immediately; fresh-connection failures propagate to the caller's
+    existing backoff loop.
+    """
+    last = None
+    for attempt in range(2):
+        conn, path = _http_conn(url)
+        reused = getattr(conn, "_wx_reused", False)
+        try:
+            conn.request(method, path, headers=headers or {})
+            resp = conn.getresponse()
+            body = resp.read()
+            hdrs = {k.lower(): v for k, v in resp.getheaders()}
+            close = resp.will_close or hdrs.get("connection", "").lower() == "close"
+            conn._wx_reused = not close
+            if close:
+                _http_close(url)
+            return resp.status, hdrs, body
+        except Exception as e:
+            last = e
+            _http_close(url)
+            if reused and attempt == 0:
+                continue
+            raise
+    raise last
 
 
 # ------------------------------------------------------------------ reader ---
@@ -46,12 +118,11 @@ class RangeFile(io.RawIOBase):
         self._buf, self._buf_start = b"", 0
         # The HEAD is a normal HTTPS round trip and can time out like any other
         # request, so retry it instead of losing a whole lead time to one blip.
-        req = urllib.request.Request(url, method="HEAD")
         last = None
         for attempt in range(5):
             try:
-                with urllib.request.urlopen(req, timeout=60) as r:
-                    self.size = int(r.headers["Content-Length"])
+                _status, _hdrs, _body = _http_request(url, method="HEAD")
+                self.size = int(_hdrs["content-length"])
                 break
             except Exception as e:
                 last = e
@@ -72,9 +143,10 @@ class RangeFile(io.RawIOBase):
         last = None
         for attempt in range(6):
             try:
-                req = urllib.request.Request(self.url, headers={"Range": f"bytes={start}-{end}"})
-                with urllib.request.urlopen(req, timeout=300) as r:
-                    data = r.read()
+                status, _hdrs, data = _http_request(
+                    self.url, headers={"Range": f"bytes={start}-{end}"})
+                if status not in (200, 206):
+                    raise IOError(f"HTTP {status} for range {start}-{end}")
                 if len(data) != end - start + 1:
                     raise IOError(f"short read {len(data)} != {end-start+1}")
                 self.nbytes += len(data); self.nreq += 1
