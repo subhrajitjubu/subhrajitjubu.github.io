@@ -2,9 +2,10 @@ name: Download and preprocess AIFS-single
 
 on:
   schedule:
-    # every 6 hours, ~1.5 h after each AIFS cycle (00/06/12/18 UTC);
-    # AIFS is published as soon as the forecast is produced
-    - cron: '30 1,7,13,19 * * *'
+    # ECMWF Open Data lags the nominal cycle by ~7 h. Run ~1 h after each
+    # published run (18Z prev day / 00Z / 06Z / 12Z); the notebook picks the
+    # newest published run with client.latest().
+    - cron: '0 2,8,14,20 * * *'
   workflow_dispatch:  # Allows manual triggering
 
 permissions:
