@@ -35,6 +35,13 @@ and ADS applies a date offset. The original `singlelevel_*.ipynb` and
 `plott_*.ipynb` notebooks stay in those repos unchanged as references; no
 workflow runs them.
 
+## Forecast horizon
+
+Every model is capped at **72 forecast hours**: IFS `CYCLE_CFG` keeps `pl_end=73`
+and `sfc_end=73` for all four cycles (3-hourly steps 3–72 h), AIFS is 6-hourly
+0–72 h, ADS is hourly 0–72 h, GFS is hourly 0–72 h, and DWD/GEM/ARPEGE are
+6-hourly 0–72 h. UKMO runs to 60 h (`--max-lead 60`, within the 72 h cap).
+
 ## Viewer paths
 
 `srcc/geoheatmap.html` and `srcc/geomap_multiple.html` keep short selector
