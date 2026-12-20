@@ -463,8 +463,6 @@
         // Datasets ship parts-only: `<name>_partNNofNN.json`, listed in `<name>_manifest.json`.
         async function loadDataset(name) {
             const base = resolveDataUrl(name);
-            const cut = Math.max(base.lastIndexOf('/'), base.lastIndexOf('\\'));
-            const dir = cut >= 0 ? base.slice(0, cut + 1) : '';
             const mres = await fetch(base + '_manifest.json');
             if (!mres.ok) {
                 // Deployed site still ships single-file `<name>.json`
@@ -476,11 +474,33 @@
             const manifest = await mres.json();
             const names = Array.isArray(manifest.parts) ? manifest.parts : [];
             if (!names.length) throw new Error('no parts in ' + base + '_manifest.json');
+            // Pressure-level manifests live in `p<level>/` but their part names
+            // are relative to the model folder root (`p600/t600.json`), so try
+            // the root path first and the manifest directory second.
+            const cut = Math.max(base.lastIndexOf('/'), base.lastIndexOf('\\'));
+            const dir = cut >= 0 ? base.slice(0, cut + 1) : '';
+            const rootMatch = base.match(/^(https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/[^/]+\/)(.*)$/);
+            const root = rootMatch ? rootMatch[1] : '';
+            const relBase = rootMatch ? rootMatch[2] : '';
+            const relDir = relBase.slice(0, relBase.lastIndexOf('/') + 1);
             const parts = [];
             for (const n of names) {
-                const r = await fetch(dir + n);
-                if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + dir + n);
-                parts.push(await r.json());
+                const clean = String(n || '').replace(/^\.\//, '');
+                const sibling = dir + clean;
+                const rootUrl = root ? root + clean : sibling;
+                const ordered = rootUrl === sibling
+                    ? [sibling]
+                    : (relDir && clean.startsWith(relDir) ? [rootUrl, sibling] : [sibling, rootUrl]);
+                const candidates = [...new Set(ordered)];
+                let lastErr;
+                let part = null;
+                for (const url of candidates) {
+                    const r = await fetch(url);
+                    if (r.ok) { part = await r.json(); break; }
+                    lastErr = new Error('HTTP ' + r.status + ' ' + url);
+                }
+                if (!part) throw lastErr || new Error('failed to load part ' + clean);
+                parts.push(part);
             }
             if (parts.length === 1) return parts[0];
             const first = parts[0];

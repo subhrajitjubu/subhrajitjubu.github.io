@@ -915,10 +915,38 @@ function siblingUrl(base, name) {
     return (cut >= 0 ? base.slice(0, cut + 1) : '') + name;
 }
 
+// Manifests for pressure-level files sit inside `p<level>/` but their part
+// names are written relative to the model folder root (e.g. `p600/t600.json`).
+// Try the model-folder-root path first, then the manifest's own directory.
+function partUrlCandidates(base, name) {
+    const clean = String(name || '').replace(/^\.\//, '');
+    const sibling = siblingUrl(base, clean);
+    const m = base.match(/^(https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/main\/[^/]+\/)(.*)$/);
+    if (!m) return [sibling];
+    const rootUrl = m[1] + clean;
+    if (rootUrl === sibling) return [sibling];
+    const relBase = m[2];
+    const relDir = relBase.slice(0, relBase.lastIndexOf('/') + 1);
+    return relDir && clean.startsWith(relDir) ? [rootUrl, sibling] : [sibling, rootUrl];
+}
+
 async function fetchJson(url) {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`HTTP ${response.status} fetching ${url}`);
     return response.json();
+}
+
+async function fetchPart(base, name) {
+    const candidates = partUrlCandidates(base, name);
+    let lastErr;
+    for (const url of candidates) {
+        try {
+            return await fetchJson(url);
+        } catch (err) {
+            lastErr = err;
+        }
+    }
+    throw lastErr;
 }
 
 // UKMO writes coords as raw arrays; ECMWF writes {dims, attrs, data} objects.
@@ -991,7 +1019,7 @@ async function fetchData(dataType) {
     const manifest = await res.json();
     const names = Array.isArray(manifest.parts) ? manifest.parts : [];
     console.log(`Manifest ${manifestUrl}: ${names.length} part(s)`);
-    const parts = await Promise.all(names.map(name => fetchJson(siblingUrl(base, name))));
+    const parts = await Promise.all(names.map(name => fetchPart(base, name)));
     if (!parts.length) throw new Error(`No parts listed in ${manifestUrl}`);
     const data = squeezeToTimeLatLon(parts.length > 1 ? mergeParts(parts) : parts[0]);
     DATA_CACHE.set(key, data);
