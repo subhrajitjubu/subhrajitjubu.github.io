@@ -11,9 +11,9 @@ the canonical, active copies live in the per-model repos below.
 
 | Model | Repository | Workflow(s) | Data folder | Raw base URL |
 |-------|------------|-------------|-------------|--------------|
-| ECMWF IFS | `weather-data-ifs` | `cac_00.yml`, `cac_06.yml`, `cac_12.yml`, `cac_18.yml` | `IFS/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ifs/main/IFS/` |
+| ECMWF IFS | `weather-data-ifs` | `ifs.yml` (4 crons; notebook `src/singlelevel.ipynb`) | `IFS/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ifs/main/IFS/` |
 | ECMWF AIFS | `weather-data-aifs` | `aifs_single.yml` | `AIFS/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-aifs/main/AIFS/` |
-| ECMWF ADS/CAMS | `weather-data-ads` | `ads_oo.yaml`, `ads_for.yaml` | `srcc/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ads/main/srcc/` |
+| ECMWF ADS/CAMS | `weather-data-ads` | `ads.yml` (2 crons; notebook `srcc/plott.ipynb`) | `srcc/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ads/main/srcc/` |
 | NOAA GFS | `weather-data-gfs` | `gfs.yml` | `GFS/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-gfs/main/GFS/` |
 | Met Office UKMO | `weather-data-ukmo` | `UKMO_run.yml` | `UKMO/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ukmo/main/UKMO/` |
 | DWD ICON | `weather-data-dwd` | `dwd_icon.yml` | `DWD/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-dwd/main/DWD/` |
@@ -25,6 +25,14 @@ with `Access-Control-Allow-Origin: *`, so the browser fetches them directly
 without a token. Each repo has its own Actions workflow and pushes with its own
 `GITHUB_TOKEN`; Actions minutes are free for public repos. `weather-data-ads`
 needs the `CDSAPI_KEY` secret set in that repository's settings.
+
+`weather-data-ifs` and `weather-data-ads` each run **one workflow + one notebook**:
+the workflow maps its cron entries (or a manual `cycle` input) to
+`IFS_CYCLE=00/06/12/18` or `ADS_CYCLE=00/12`, and the consolidated notebook
+(`src/singlelevel.ipynb`, `srcc/plott.ipynb`) applies that cycle's time,
+forecast horizon, date offset and box. The original `singlelevel_*.ipynb` and
+`plott_*.ipynb` notebooks stay in those repos unchanged as references; no
+workflow runs them.
 
 ## Viewer paths
 
