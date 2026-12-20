@@ -30,7 +30,8 @@ needs the `CDSAPI_KEY` secret set in that repository's settings.
 the workflow maps its cron entries (or a manual `cycle` input) to
 `IFS_CYCLE=00/06/12/18` or `ADS_CYCLE=00/12`, and the consolidated notebook
 (`src/singlelevel.ipynb`, `srcc/plott.ipynb`) applies that cycle's time,
-forecast horizon, date offset and box. The original `singlelevel_*.ipynb` and
+forecast horizon and box; IFS uses the newest published run for that cycle time
+and ADS applies a date offset. The original `singlelevel_*.ipynb` and
 `plott_*.ipynb` notebooks stay in those repos unchanged as references; no
 workflow runs them.
 
