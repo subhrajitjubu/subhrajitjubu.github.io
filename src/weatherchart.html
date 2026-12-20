@@ -372,7 +372,7 @@
             try {
                 return await loadDataset(name);
             } catch (e) {
-                const res = await fetch(name + '.json');
+                const res = await fetch(resolveDataUrl(name) + '.json');
                 if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + name + '.json');
                 return await res.json();
             }
@@ -433,10 +433,36 @@
             return Array.isArray(value) ? value : (value && value.data) || [];
         }
 
-        // ========== EXISTING DATA FETCHERS (ECMWF & UKMO) ==========
+        // ========== EXISTING DATA FETCHERS (MODEL DATA REPOS) ==========
+        // Selector/path values stay short (`../UKMO/...`, `../srcc/PM25`);
+        // resolveDataUrl() maps them to each model's public raw.githubusercontent repo.
+        const DATA_RAW_ROOT = 'https://raw.githubusercontent.com/subhrajitjubu/';
+        const DATA_REPO_BY_MODEL = {
+            IFS:    { repo: 'weather-data-ifs',    folder: 'IFS' },
+            GFS:    { repo: 'weather-data-gfs',    folder: 'GFS' },
+            UKMO:   { repo: 'weather-data-ukmo',   folder: 'UKMO' },
+            AIFS:   { repo: 'weather-data-aifs',   folder: 'AIFS' },
+            DWD:    { repo: 'weather-data-dwd',    folder: 'DWD' },
+            GEM:    { repo: 'weather-data-gem',    folder: 'GEM' },
+            ARPEGE: { repo: 'weather-data-arpege', folder: 'ARPEGE' },
+        };
+        function resolveDataUrl(name) {
+            const v = String(name || '').replace(/\.json$/, '');
+            let m = v.match(/^(?:\.\.\/)?(IFS|GFS|UKMO|AIFS|DWD|GEM|ARPEGE)\/(.*)$/);
+            if (m) {
+                const src = DATA_REPO_BY_MODEL[m[1]];
+                return `${DATA_RAW_ROOT}${src.repo}/main/${src.folder}/${m[2]}`;
+            }
+            m = v.match(/^(?:\.\.\/)?srcc\/(.*)$/);
+            if (m) return `${DATA_RAW_ROOT}weather-data-ads/main/srcc/${m[1]}`;
+            if (/^https?:\/\//i.test(v)) return v;
+            // Bare ECMWF field names (`2m_temp`, `rf`, `msl`, ...) are IFS surface fields.
+            if (v && !v.includes('/')) return `${DATA_RAW_ROOT}weather-data-ifs/main/IFS/${v}`;
+            return v;
+        }
         // Datasets ship parts-only: `<name>_partNNofNN.json`, listed in `<name>_manifest.json`.
         async function loadDataset(name) {
-            const base = name.replace(/\.json$/, '');
+            const base = resolveDataUrl(name);
             const cut = Math.max(base.lastIndexOf('/'), base.lastIndexOf('\\'));
             const dir = cut >= 0 ? base.slice(0, cut + 1) : '';
             const mres = await fetch(base + '_manifest.json');

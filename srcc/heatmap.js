@@ -883,6 +883,33 @@ const DATA_CACHE = new Map();
 const CACHE_MAX = 2;                  // 0.1° parts are 25–50 MB — keep at most 2
 const _topologyPromise = { p: null };
 
+// ─── Data locations ─────────────────────────────────────────────────────────
+// Each model's JSON lives in its own public data repo, served straight from
+// raw.githubusercontent.com (CORS: *). Selector values stay short
+// ("../IFS/p850/t850"); bare values (PM25, AOD_TOT, ...) are the ADS/CAMS repo.
+const DATA_RAW_ROOT = 'https://raw.githubusercontent.com/subhrajitjubu/';
+const DATA_REPO_BY_MODEL = {
+    IFS:    { repo: 'weather-data-ifs',      folder: 'IFS' },
+    GFS:    { repo: 'weather-data-gfs',      folder: 'GFS' },
+    UKMO:   { repo: 'weather-data-ukmo',     folder: 'UKMO' },
+    AIFS:   { repo: 'weather-data-aifs',     folder: 'AIFS' },
+    DWD:    { repo: 'weather-data-dwd',      folder: 'DWD' },
+    GEM:    { repo: 'weather-data-gem',      folder: 'GEM' },
+    ARPEGE: { repo: 'weather-data-arpege',   folder: 'ARPEGE' },
+};
+
+function resolveDataUrl(value) {
+    const v = String(value || '');
+    const m = v.match(/^(?:\.\.\/)?(IFS|GFS|UKMO|AIFS|DWD|GEM|ARPEGE)\/(.*)$/);
+    if (m) {
+        const src = DATA_REPO_BY_MODEL[m[1]];
+        return `${DATA_RAW_ROOT}${src.repo}/main/${src.folder}/${m[2]}`;
+    }
+    if (/^https?:\/\//i.test(v) || v.startsWith('data:')) return v;
+    // CAMS / ADS fields (PM25, PM10, AOD_TOT, D2M, TCC, ...) have their own repo
+    return `${DATA_RAW_ROOT}weather-data-ads/main/srcc/${v}`;
+}
+
 function siblingUrl(base, name) {
     const cut = Math.max(base.lastIndexOf('/'), base.lastIndexOf('\\'));
     return (cut >= 0 ? base.slice(0, cut + 1) : '') + name;
@@ -951,8 +978,8 @@ function squeezeToTimeLatLon(data) {
 }
 
 async function fetchData(dataType) {
-    const base = String(dataType).replace(/\.json$/i, '');
-    // source-aware cache key: ../IFS/p850/t850 and ../AIFS/p850/t850 differ
+    const base = resolveDataUrl(String(dataType).replace(/\.json$/i, ''));
+    // source-aware cache key: full URL, so IFS and AIFS never collide
     const key = base.replace(/\\/g, '/').toLowerCase();
     if (DATA_CACHE.has(key)) {
         console.log(`Cache hit: ${key}`);

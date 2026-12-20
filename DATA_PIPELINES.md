@@ -1,66 +1,79 @@
-# Data pipelines — one discipline for ECMWF, GFS and UKMO
+# Data pipelines — one repo per model
 
-All weather data workflows follow the same rules, so every run leaves the repo
-in the same shape and any workflow can safely read it.
+Every model's preprocess pipeline runs and stores its JSON in its own public
+data repository. The site repository (`subhrajitjubu.github.io`) holds the
+site, viewer and documentation plus **archived, disabled copies** of the
+download scripts and Actions workflows — no model data JSON. The workflows
+there are disabled in Actions so they never run or push data into this repo;
+the canonical, active copies live in the per-model repos below.
 
-## The rules
+## Data repositories
 
-1. **Generated data only.** `IFS/`, `srcc/*.json` (ECMWF — `srcc/IND.json` is the
-   exception, it's the boundary, not data), `UKMO/`, `GFS/` hold nothing but
-   generated JSON. No hand-edited files in those paths.
-2. **Split layout, ≤ 12 MB for pressure-level fields.** Every variable is
-   written as `<fm>_partNNofNN.json` (when large) + `<fm>_manifest.json`.
-   Pressure-level fields live in a `p<level>/` sub-folder of their model
-   folder — e.g. `UKMO/p850/`, `GFS/p850/`, `IFS/p850/` — while surface
-   fields stay at the top level. `save_json.level_subdir()` routes on write.
-   GeoHEATMap loads the manifest and merges parts (parts resolve as
-   siblings of the manifest). Never commit a single `<fm>.json` for a field
-   that exceeds the budget.
-3. **Wipe before write.** Each run deletes the previous JSON first, so a
-   changed part count can't leave stale files behind.
-4. **Plain push everywhere — no history rewriting.** Every data workflow
-   (`ads_for.yaml`, `ads_oo.yaml`, `gfs.yml`, `UKMO_run.yml`) commits and then
-   does a normal fast-forward push, rebasing and retrying once if another run
-   pushed first. Nothing runs `purge_history.sh` and nothing force-pushes.
+| Model | Repository | Workflow(s) | Data folder | Raw base URL |
+|-------|------------|-------------|-------------|--------------|
+| ECMWF IFS | `weather-data-ifs` | `cac_00.yml`, `cac_06.yml`, `cac_12.yml`, `cac_18.yml` | `IFS/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ifs/main/IFS/` |
+| ECMWF AIFS | `weather-data-aifs` | `aifs_single.yml` | `AIFS/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-aifs/main/AIFS/` |
+| ECMWF ADS/CAMS | `weather-data-ads` | `ads_oo.yaml`, `ads_for.yaml` | `srcc/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ads/main/srcc/` |
+| NOAA GFS | `weather-data-gfs` | `gfs.yml` | `GFS/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-gfs/main/GFS/` |
+| Met Office UKMO | `weather-data-ukmo` | `UKMO_run.yml` | `UKMO/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ukmo/main/UKMO/` |
+| DWD ICON | `weather-data-dwd` | `dwd_icon.yml` | `DWD/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-dwd/main/DWD/` |
+| Canada GEM | `weather-data-gem` | `canada_gem.yml` | `GEM/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-gem/main/GEM/` |
+| Météo-France ARPEGE | `weather-data-arpege` | `arpege.yml` | `ARPEGE/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-arpege/main/ARPEGE/` |
 
-   ```bash
-   git commit -m "Update … JSON"
-   git push origin main || {
-     git pull --rebase --autostash origin main
-     git push origin main
-   }
-   ```
+All data repositories are **public**: `raw.githubusercontent.com` serves them
+with `Access-Control-Allow-Origin: *`, so the browser fetches them directly
+without a token. Each repo has its own Actions workflow and pushes with its own
+`GITHUB_TOKEN`; Actions minutes are free for public repos. `weather-data-ads`
+needs the `CDSAPI_KEY` secret set in that repository's settings.
 
-   Consequence: `.git` grows by one run's data per run (≈75 MB ECMWF,
-   ≈1.5 GB GFS, ≈1.7 GB UKMO). If pushes start getting rejected for size,
-   `purge_history.sh <folder>` is still available as a **manual** cleanup —
-   it rewrites history, so re-clone afterwards.
+## Viewer paths
 
-   Workflows that only need the latest tree must take the remote tip with
-   `git fetch origin main && git reset --hard FETCH_HEAD`, never a merge-style
-   `git pull` on a checkout that may be stale.
+`srcc/geoheatmap.html` and `srcc/geomap_multiple.html` keep short selector
+values (`../IFS/p850/t850`, bare `PM25` for ADS/CAMS). `srcc/heatmap.js`
+resolves them in `resolveDataUrl()` to the per-model raw URL above. The map
+boundary `srcc/IND.json` stays in the site repository and is fetched locally.
+Bump `?v=` on the `heatmap.js` script tag when changing the resolver.
 
-## Workflows
+## Archived copies in the site repo
 
-| Model  | Workflow             | Data output | Notes |
-|--------|----------------------|-------------|-------|
-| ECMWF  | `ads_for.yaml`, `ads_oo.yaml` | `srcc/*.json` | CDS notebooks `srcc/plott_*.ipynb`; needs `CDSAPI_KEY` secret |
-| GFS    | `gfs.yml`            | `GFS/**/*.json`  | `bash download_gfs_curl.sh` (hourly 0–72 h) → `gfs_download.py` |
-| UKMO   | `UKMO_run.yml`       | `UKMO/**/*.json` | `mo_crop.py --merge --to-json` from the Met Office S3 archive |
+The original download scripts (`gfs_download.py`, `mo_*.py`, `save_json.py`,
+the `src/*.ipynb` and `srcc/plott_*.ipynb` notebooks, `requirements.txt`) and
+the original workflow files under `.github/workflows/` remain in
+`subhrajitjubu.github.io` as reference copies. Every model workflow there is
+**disabled** in GitHub Actions (`disabled_manually`): it will not run on a
+schedule, dispatch or push, and it has no cross-workflow wait gate. Edit and
+run the copies in the per-model data repos, not these.
 
-## Checking size
+## The rules (inside each data repo)
 
-```bash
-du -sh .git        # grows by ~one run's data per run now that nothing purges
-```
+1. **Generated data only.** Each data folder holds nothing but generated JSON
+   plus a `.gitkeep`. No hand-edited files in data paths.
+2. **Split layout, ≤ 12 MB for every field.** Every variable is written as
+   `<fm>_partNNofNN.json` (when large) + `<fm>_manifest.json`. Pressure-level
+   fields live in a `p<level>/` sub-folder of their model folder — e.g.
+   `IFS/p850/`, `GFS/p850/`, `UKMO/p850/` — while surface fields stay at the
+   top level. The viewer loads the manifest and fetches parts as siblings of
+   the manifest. Never commit a single `<fm>.json` for a field that exceeds the
+   budget.
+3. **Common levels and box.** GFS/UKMO/ECMWF (IFS, AIFS, ADS) use the 11
+   pressure levels `1000 925 850 700 600 500 400 300 250 200 100` hPa over
+   lon 40–120 °E, lat 0–40 °N. DWD ICON is 0.1°, GEM native 0.15°, ARPEGE
+   native 0.25°.
+4. **Wipe before write.** Each run deletes the previous JSON in its data folder
+   first, so a changed part count can't leave stale files behind.
+5. **Commit first, then plain push with retry.** Each data workflow commits its
+   data folder and pushes normally; if the push is rejected it fetches
+   `origin main`, `reset --soft FETCH_HEAD`, recommits and pushes again. Never
+   `git pull` into a dirty working tree.
+6. **One run at a time per model.** Each model repo uses a native Actions
+   `concurrency` group (`ifs-run`, `gfs-run`, `ukmo-run`, …,
+   `cancel-in-progress: false`). No cross-repo wait gate is needed because no
+   two models share a branch anymore.
 
-If `.git` (or the remote) grows too much, run the purge manually and
-force-push once:
+## History and size
 
-```bash
-bash purge_history.sh GFS   # or UKMO
-git push --force origin main
-```
-
-> Caveat: the purge rewrites history and force-pushes, so only generated
-> data paths should ever go through it.
+History growth is isolated per model repo, and each run only replaces its own
+JSON. If a data repo's `.git` grows too large, rewrite that repo's history
+alone (e.g. `git filter-repo --path-glob '<DATA_FOLDER>/*.json' --invert-paths`
+then force-push with `--force-with-lease`) or reset it to a single fresh commit.
+No history rewriting is ever needed in the site repository.
