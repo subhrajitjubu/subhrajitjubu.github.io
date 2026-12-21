@@ -11,7 +11,8 @@ the canonical, active copies live in the per-model repos below.
 
 | Model | Repository | Workflow(s) | Data folder | Raw base URL |
 |-------|------------|-------------|-------------|--------------|
-| ECMWF IFS | `weather-data-ifs` | `ifs.yml` (4 crons; notebook `src/singlelevel.ipynb`) | `IFS/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ifs/main/IFS/` |
+| ECMWF IFS (0.1°) | `weather-data-ifs` | `ifs.yml` (4 crons; notebook `src/singlelevel.ipynb`) | `IFS/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ifs/main/IFS/` |
+| ECMWF IFS (0.25°) | `weather-data-ifs-0p25` | `ifs0p25.yml` (4 crons; notebook `src/singlelevel.ipynb`) | `IFS0P25/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ifs-0p25/main/IFS0P25/` |
 | ECMWF AIFS | `weather-data-aifs` | `aifs_single.yml` | `AIFS/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-aifs/main/AIFS/` |
 | ECMWF ADS/CAMS | `weather-data-ads` | `ads.yml` (2 crons; notebook `srcc/plott.ipynb`) | `srcc/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-ads/main/srcc/` |
 | NOAA GFS | `weather-data-gfs` | `gfs.yml` | `GFS/` | `https://raw.githubusercontent.com/subhrajitjubu/weather-data-gfs/main/GFS/` |
@@ -26,7 +27,7 @@ without a token. Each repo has its own Actions workflow and pushes with its own
 `GITHUB_TOKEN`; Actions minutes are free for public repos. `weather-data-ads`
 needs the `CDSAPI_KEY` secret set in that repository's settings.
 
-`weather-data-ifs` and `weather-data-ads` each run **one workflow + one notebook**:
+`weather-data-ifs`, `weather-data-ifs-0p25` and `weather-data-ads` each run **one workflow + one notebook**:
 the workflow maps its cron entries (or a manual `cycle` input) to
 `IFS_CYCLE=00/06/12/18` or `ADS_CYCLE=00/12`, and the consolidated notebook
 (`src/singlelevel.ipynb`, `srcc/plott.ipynb`) applies that cycle's time,
@@ -83,7 +84,7 @@ run the copies in the per-model data repos, not these.
    `origin main`, `reset --soft FETCH_HEAD`, recommits and pushes again. Never
    `git pull` into a dirty working tree.
 6. **One run at a time per model.** Each model repo uses a native Actions
-   `concurrency` group (`ifs-run`, `gfs-run`, `ukmo-run`, …,
+   `concurrency` group (`ifs-run`, `ifs0p25-run`, `gfs-run`, `ukmo-run`, …,
    `cancel-in-progress: false`). No cross-repo wait gate is needed because no
    two models share a branch anymore.
 

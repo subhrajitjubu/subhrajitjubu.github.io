@@ -891,6 +891,7 @@ const _topologyPromise = { p: null };
 const DATA_RAW_ROOT = 'https://raw.githubusercontent.com/subhrajitjubu/';
 const DATA_REPO_BY_MODEL = {
     IFS:    { repo: 'weather-data-ifs',      folder: 'IFS' },
+    IFS0P25:{ repo: 'weather-data-ifs-0p25', folder: 'IFS0P25' },
     GFS:    { repo: 'weather-data-gfs',      folder: 'GFS' },
     UKMO:   { repo: 'weather-data-ukmo',     folder: 'UKMO' },
     AIFS:   { repo: 'weather-data-aifs',     folder: 'AIFS' },
@@ -901,7 +902,7 @@ const DATA_REPO_BY_MODEL = {
 
 function resolveDataUrl(value) {
     const v = String(value || '');
-    const m = v.match(/^(?:\.\.\/)?(IFS|GFS|UKMO|AIFS|DWD|GEM|ARPEGE)\/(.*)$/);
+    const m = v.match(/^(?:\.\.\/)?(IFS0P25|IFS|GFS|UKMO|AIFS|DWD|GEM|ARPEGE)\/(.*)$/);
     if (m) {
         const src = DATA_REPO_BY_MODEL[m[1]];
         return `${DATA_RAW_ROOT}${src.repo}/main/${src.folder}/${m[2]}`;

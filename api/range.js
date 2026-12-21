@@ -4,7 +4,7 @@
 // cache each byte slice (the `v` query is a 10-minute cache bucket).
 export const config = { runtime: 'edge' };
 
-const ALLOWED = /^weather-data-[a-z]+\/main\/[A-Za-z0-9._\-/]+\.mbin$/;
+const ALLOWED = /^weather-data-[a-z0-9-]+\/main\/[A-Za-z0-9._\-/]+\.mbin$/;
 const MAX_SLICE = 32 * 1024 * 1024;
 
 export default async function handler(req) {

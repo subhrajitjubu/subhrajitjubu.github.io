@@ -8,7 +8,7 @@
     <title>Weather GeoMap — Subhrajit Rath</title>
     <script src="ncar_colormaps.js?v=20261107a"></script>
     <script src="mbin.js"></script>
-<script src="heatmap.js?v=20261220c"></script>
+<script src="heatmap.js?v=20261221a"></script>
     <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
 
     <style>
@@ -549,7 +549,8 @@
             <div class="section-label">Model</div>
             <div class="select-wrap">
                 <select id="model-selector">
-                    <option value="ecmwf" selected>ECMWF IFS</option>
+                    <option value="ecmwf" selected>ECMWF IFS (0.1°)</option>
+                    <option value="ifs25">ECMWF IFS (0.25°)</option>
                     <option value="ukmo">UKMO (Global 10km)</option>
                     <option value="gfs">NOAA GFS (0.25°)</option>
 <option value="aifs">ECMWF AIFS-single</option>
@@ -616,7 +617,7 @@
     <footer>
         <div class="footer-left">© 2024 SUBHRAJIT RATH</div>
         <div class="footer-right">
-            Data: ECMWF IFS · UKMO Global 10km · NOAA GFS &nbsp;·&nbsp;
+            Data: ECMWF IFS (0.1° / 0.25°) · UKMO Global 10km · NOAA GFS &nbsp;·&nbsp;
             <span>Vis: Canvas + GeoJSON (no chart library)</span>
         </div>
     </footer>
@@ -688,6 +689,15 @@
         [`../IFS/p${lev}/div${lev}`, 'Divergence'],
         [`../IFS/p${lev}/vo${lev}`, 'Vorticity'],
     ]});
+    const ifs25Pl = lev => ({ label: `${lev} hPa`, items: [
+        [`../IFS0P25/p${lev}/t${lev}`, 'Temperature'],
+        [`../IFS0P25/p${lev}/rh${lev}`, 'Relative Humidity'],
+        [`../IFS0P25/p${lev}/u${lev}`, 'U Wind'],
+        [`../IFS0P25/p${lev}/v${lev}`, 'V Wind'],
+        [`../IFS0P25/p${lev}/gh${lev}`, 'Geopotential Height'],
+        [`../IFS0P25/p${lev}/div${lev}`, 'Divergence'],
+        [`../IFS0P25/p${lev}/vo${lev}`, 'Vorticity'],
+    ]});
     const ukmoPl = lev => ({ label: `${lev} hPa`, items: [
         [`../UKMO/p${lev}/temperature_on_pressure_levels_p${lev}hPa`, 'Temperature'],
         [`../UKMO/p${lev}/relative_humidity_on_pressure_levels_p${lev}hPa`, 'Relative Humidity'],
@@ -735,7 +745,7 @@
 
     const MODEL_CONFIG = {
         ecmwf: {
-            label: 'ECMWF IFS',
+            label: 'ECMWF IFS (0.1°)',
             defaultValue: '../IFS/2m_temp',
             groups: [
                 { label: 'Surface', items: [
@@ -766,6 +776,19 @@
                     ['AOD_SUL', 'Sulphate AOD (550nm)'],
                     ['AOD_NIT', 'Nitrate AOD (550nm)'],
                 ]},
+            ],
+        },
+        ifs25: {
+            label: 'ECMWF IFS (0.25°)',
+            defaultValue: '../IFS0P25/2m_temp',
+            groups: [
+                { label: 'Surface', items: [
+                    ['../IFS0P25/2m_temp', '2m Temperature'],
+                    ['../IFS0P25/rf', 'Rainfall'],
+                    ['../IFS0P25/msl', 'Mean Sea Level Pressure'],
+                    ['../IFS0P25/tcwv', 'Total Col. Water Vapour'],
+                ]},
+                ...LEVELS11.map(ifs25Pl),
             ],
         },
         ukmo: {

@@ -13,7 +13,7 @@ const path = require('path');
 
 const ROOT = __dirname;
 const PORT = Number(process.env.PORT || 3000);
-const ALLOWED = /^weather-data-[a-z]+\/main\/[A-Za-z0-9._\-/]+\.mbin$/;
+const ALLOWED = /^weather-data-[a-z0-9-]+\/main\/[A-Za-z0-9._\-/]+\.mbin$/;
 const MAX_SLICE = 32 * 1024 * 1024;
 
 const MIME = {
