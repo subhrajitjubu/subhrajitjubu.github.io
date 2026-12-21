@@ -1,24 +1,23 @@
 """mbin.py - single-file chunked binary format for gridded weather fields.
 
-One field (e.g. UKMO/p850/t850.mbin) is a single file:
+One field (e.g. AIFS/rf.mbin, UKMO/p850/t850.mbin) is a single file:
 
-    [ 4096-byte JSON header ]
-    [ zlib(JSON metadata: time, lat, lon, attrs, dims, name) ]
-    [ uint32 little-endian offset table: nChunks x (offset, length) ]
-    [ zlib-compressed uint16 chunks, shape (timeChunk, tileY, tileX) ]
+    [ 4096-byte JSON header (space padded) ]
+    [ zlib(JSON meta: name, dims, shape, time, lat, lon, attrs) ]
+    [ uint32 LE offset table: nChunks x (offset, length) ]
+    [ zlib uint16 chunks, shape (timeChunk, tileY, tileX) ]
 
-Values are quantised to uint16 with a per-field linear scale/offset; 65535 is
-the NaN/fill sentinel. Chunks are ordered by (time block, tile row, tile col)
-so the viewer can fetch just the bytes it needs with HTTP Range requests.
+Chunk order is (time block, tile row, tile col). Values are linearly
+quantised per field with `scale`/`offset`; 65535 is the NaN fill sentinel.
 
 Writer API:
     write_mbin(da, path, tile=64, time_chunk=1)     # xarray.DataArray
-    write_mbin_arrays(values, path, ...)            # raw (T,H,W) numpy array
-    convert_json_base(base, out_path)               # published JSON -> .mbin
+    write_mbin_arrays(values, path, ...)            # (T,H,W) numpy array
+    convert_json_base(base, out_path=None)          # published JSON -> .mbin
 
 CLI:
     python mbin.py convert MODEL/file.mbin MODEL/file
-    (base is the path without .json/.mbin; manifest parts are merged if present)
+    (base is the path without .json/.mbin; manifest parts are merged)
 """
 import json
 import os
@@ -62,7 +61,7 @@ def _jsonable(obj):
 
 
 def _iso(v):
-    """Normalise coordinate values (datetimes or strings) to ISO-8601 strings."""
+    """Normalise coordinate values (datetimes, numbers or strings) to strings."""
     if isinstance(v, np.ndarray):
         vals = v.ravel()
     elif isinstance(v, (list, tuple)):
@@ -73,21 +72,18 @@ def _iso(v):
     for x in vals:
         if isinstance(x, np.datetime64):
             out.append(np.datetime_as_string(x, unit="s"))
-        elif hasattr(x, "isoformat"):
-            try:
-                out.append(x.strftime("%Y-%m-%dT%H:%M:%S") if hasattr(x, "strftime") else x.isoformat())
-            except Exception:
-                out.append(str(x))
+        elif hasattr(x, "strftime"):
+            out.append(x.strftime("%Y-%m-%dT%H:%M:%S"))
         else:
             s = str(x)
-            # numpy datetime64 became an integer ns via .tolist()
+            # numpy datetime64 turned into an int ns value by .tolist()
             if isinstance(x, (int, np.integer)) and abs(int(x)) > 10**14:
                 try:
                     out.append(str(np.datetime64(int(x), "ns").astype("datetime64[s]")))
+                    continue
                 except Exception:
-                    out.append(s)
-            else:
-                out.append(s)
+                    pass
+            out.append(s)
     return out
 
 
@@ -96,6 +92,16 @@ def _find_dim(dims, names):
         if str(d).lower() in names:
             return i
     return None
+
+
+def _coords_values(da, name, default=None):
+    coords = getattr(da, "coords", {})
+    if name in coords:
+        try:
+            return coords[name].values
+        except Exception:
+            return np.asarray(coords[name])
+    return default
 
 
 def write_mbin(da, path, tile=DEFAULT_TILE, time_chunk=DEFAULT_TIME_CHUNK):
@@ -107,17 +113,20 @@ def write_mbin(da, path, tile=DEFAULT_TILE, time_chunk=DEFAULT_TIME_CHUNK):
         raise ValueError(f"{path}: no latitude/longitude dim in {dims}")
     latname, lonname = dims[lat_i], dims[lon_i]
     extra = [d for d in dims if d not in (latname, lonname)]
+
     # remember a scalar time coordinate (single-step files e.g. ARPEGE rf)
     scalar_time = None
-    for _c in ("valid_time", "time", "step"):
-        if _c in da.coords and np.asarray(da[_c].values).size == 1:
-            scalar_time = _iso(da[_c].values)[0]
+    for c in ("valid_time", "time", "step"):
+        if c in da.coords and np.asarray(da[c].values).size == 1:
+            scalar_time = _iso(da[c].values)[0]
             break
+
     time_dim = next((d for d in ("valid_time", "time", "step") if d in extra), None)
     if time_dim is None:
         time_dim = next((d for d in extra if da.sizes[d] > 1), None)
     if time_dim is None and extra:
         time_dim = extra[0]
+
     # collapse any non-time extra dimensions (e.g. a single pressure level)
     sel = {d: 0 for d in extra if d != time_dim and da.sizes[d] > 1}
     if sel:
@@ -128,7 +137,8 @@ def write_mbin(da, path, tile=DEFAULT_TILE, time_chunk=DEFAULT_TIME_CHUNK):
         if scalar_time is not None:
             da = da.assign_coords(time=[scalar_time])
     # squeeze leftover length-1 non-spatial dims
-    for d in [d for d in da.dims if str(d) not in (time_dim, latname, lonname) and da.sizes[d] == 1]:
+    for d in [d for d in da.dims
+              if str(d) not in (time_dim, latname, lonname) and da.sizes[d] == 1]:
         da = da.isel({d: 0})
     da = da.transpose(time_dim, latname, lonname)
     vals = np.asarray(da.values, dtype=np.float64)
@@ -136,11 +146,9 @@ def write_mbin(da, path, tile=DEFAULT_TILE, time_chunk=DEFAULT_TIME_CHUNK):
 
     lat = np.asarray(da[latname].values).tolist()
     lon = np.asarray(da[lonname].values).tolist()
-    tvals = None
-    tv = da[time_dim].values
-    if np.asarray(tv).size == T:
-        tvals = tv
-    if tvals is None:
+    tvals = da[time_dim].values
+    if np.asarray(tvals).size != T:
+        tvals = None
         for cand in ("valid_time", "time", "step"):
             if cand in da.coords and np.asarray(da[cand].values).size == T:
                 tvals = da[cand].values
@@ -151,23 +159,11 @@ def write_mbin(da, path, tile=DEFAULT_TILE, time_chunk=DEFAULT_TIME_CHUNK):
 
     attrs = _jsonable(dict(getattr(da, "attrs", {}) or {}))
     name = str(getattr(da, "name", "data") or "data")
-    out_dims = ["time", "latitude", "longitude"]
     return write_mbin_arrays(
         vals, path, time=time_list, lat=_jsonable(lat), lon=_jsonable(lon),
-        attrs=attrs, dims=out_dims, name=name, tile=tile, time_chunk=time_chunk,
+        attrs=attrs, dims=["time", "latitude", "longitude"], name=name,
+        tile=tile, time_chunk=time_chunk,
     )
-
-
-def _coords_values(da, name, default="__raise__"):
-    coords = getattr(da, "coords", {})
-    if name in coords:
-        try:
-            return coords[name].values
-        except Exception:
-            return np.asarray(coords[name])
-    if default == "__raise__":
-        return []
-    return default
 
 
 def write_mbin_arrays(values, path, time=None, lat=None, lon=None, attrs=None,
@@ -207,8 +203,7 @@ def write_mbin_arrays(values, path, time=None, lat=None, lon=None, attrs=None,
         np.clip(qf, 0, LEVELS, out=qf)
         q[finite] = qf.astype(np.uint16)
 
-    ty = tile
-    tx = tile
+    ty = tx = int(tile)
     nty = (H + ty - 1) // ty
     ntx = (W + tx - 1) // tx
     ntch = (T + time_chunk - 1) // time_chunk
@@ -227,8 +222,14 @@ def write_mbin_arrays(values, path, time=None, lat=None, lon=None, attrs=None,
         json.dumps(meta, separators=(",", ":"), ensure_ascii=False).encode("utf-8"), 6
     )
 
-    # chunk payloads
-    chunks = []
+    index = bytearray()
+    payload = bytearray()
+    # header size is fixed, so compute the start of data up front
+    meta_offset = HEADER_BYTES
+    meta_len = len(meta_bytes)
+    index_offset = meta_offset + meta_len
+    index_len = nchunks * 8
+    pos = index_offset + index_len
     for tc in range(ntch):
         t0 = tc * time_chunk
         t1 = min(T, t0 + time_chunk)
@@ -239,21 +240,10 @@ def write_mbin_arrays(values, path, time=None, lat=None, lon=None, attrs=None,
                 x0 = ix * tx
                 x1 = min(W, x0 + tx)
                 sub = np.ascontiguousarray(q[t0:t1, y0:y1, x0:x1])
-                chunks.append(zlib.compress(sub.tobytes(), 6))
-
-    meta_offset = HEADER_BYTES
-    meta_len = len(meta_bytes)
-    index_offset = meta_offset + meta_len
-    index_len = nchunks * 8
-    data_offset = index_offset + index_len
-
-    index = bytearray()
-    payload = bytearray()
-    pos = data_offset
-    for c in chunks:
-        index += struct.pack("<II", pos, len(c))
-        payload += c
-        pos += len(c)
+                c = zlib.compress(sub.tobytes(), 6)
+                index += struct.pack("<II", pos, len(c))
+                payload += c
+                pos += len(c)
 
     header = {
         "magic": MAGIC,
@@ -273,7 +263,7 @@ def write_mbin_arrays(values, path, time=None, lat=None, lon=None, attrs=None,
         "metaLen": meta_len,
         "indexOffset": index_offset,
         "indexLen": index_len,
-        "dataOffset": data_offset,
+        "dataOffset": pos - len(payload),
         "totalBytes": pos,
     }
     hb = json.dumps(header, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -301,12 +291,13 @@ def read_mbin(path):
         meta = json.loads(zlib.decompress(fh.read(header["metaLen"])).decode("utf-8"))
         fh.seek(header["indexOffset"])
         idx = fh.read(header["indexLen"])
-        T, H, W = header["shape"]
-        ntch, nty, ntx = header["grid"]
-        ty, tx = header["tile"]
-        tcsz = header["timeChunk"]
-        out = np.full((T, H, W), np.nan, dtype=np.float64)
-        k = 0
+    T, H, W = header["shape"]
+    ntch, nty, ntx = header["grid"]
+    ty, tx = header["tile"]
+    tcsz = header["timeChunk"]
+    out = np.full((T, H, W), np.nan, dtype=np.float64)
+    k = 0
+    with open(path, "rb") as fh:
         for tc in range(ntch):
             t0 = tc * tcsz
             t1 = min(T, t0 + tcsz)
@@ -322,7 +313,7 @@ def read_mbin(path):
                     raw = zlib.decompress(fh.read(ln))
                     sub = np.frombuffer(raw, dtype="<u2").reshape(t1 - t0, y1 - y0, x1 - x0)
                     vals = header["offset"] + sub.astype(np.float64) * header["scale"]
-                    vals[sub == header["fill"]] = np.nan
+                    vals = np.where(sub == header["fill"], np.nan, vals)
                     out[t0:t1, y0:y1, x0:x1] = vals
     return out, {**meta, "header": header}
 
@@ -340,8 +331,7 @@ def convert_json_base(base, out_path=None):
             names = json.load(fh).get("parts") or []
         root = os.path.dirname(base)
         for n in names:
-            p = os.path.join(root, n)
-            with open(p, "r", encoding="utf-8") as fh:
+            with open(os.path.join(root, n), "r", encoding="utf-8") as fh:
                 parts.append(json.load(fh))
     else:
         with open(base + ".json", "r", encoding="utf-8") as fh:
@@ -349,23 +339,43 @@ def convert_json_base(base, out_path=None):
     if not parts:
         raise ValueError(f"{base}: no parts")
     frames = []
+    frame_counts = []
     for p in parts:
         d = p.get("data")
-        if d and isinstance(d[0], list):
+        if isinstance(d, list) and d and isinstance(d[0], list):
             frames.extend(d)
+            frame_counts.append(len(d))
         else:
             frames.append(d)
+            frame_counts.append(1)
     first = parts[0]
     arr = np.asarray(frames, dtype=np.float64)
     if arr.ndim == 4:            # (T, P, H, W) with P=1
         arr = arr[:, 0, :, :]
     if arr.ndim != 3:
         raise ValueError(f"{base}: unsupported data shape {arr.shape}")
+
+    def _coord_list(c):
+        if isinstance(c, list):
+            return c
+        if isinstance(c, dict) and isinstance(c.get("data"), list):
+            return c["data"]
+        return None
+
+    # merge coords across parts: a coord whose per-part length equals that
+    # part's frame count is concatenated along time (same rule as the viewer).
     coords = {}
-    for p in parts:
-        for k, v in (p.get("coords") or {}).items():
-            if k not in coords:
-                coords[k] = v
+    for k in (first.get("coords") or {}):
+        lists = []
+        ok = True
+        for p, nf in zip(parts, frame_counts):
+            c = _coord_list((p.get("coords") or {}).get(k))
+            if c is None or len(c) != nf:
+                ok = False
+                break
+            lists.append(c)
+        coords[k] = [v for lst in lists for v in lst] if ok else first["coords"][k]
+
     def carr(key, fallback):
         c = coords.get(key)
         if c is None:
@@ -374,32 +384,27 @@ def convert_json_base(base, out_path=None):
             return c
         if isinstance(c, dict) and isinstance(c.get("data"), list):
             return c["data"]
-        if isinstance(c, dict) and "data" in c:
-            return [c["data"]]
-        return [c] if not isinstance(c, list) else c
+        return [c]
+
     T, H, W = arr.shape
     lat = carr("latitude", list(range(H)))
     lon = carr("longitude", list(range(W)))
-    # time coord whose length matches frames (handles `step`, `time`, `valid_time`)
     tvals = None
     for k in ("valid_time", "time", "step"):
-        c = coords.get(k)
-        if c is None:
+        if coords.get(k) is None:
             continue
-        if isinstance(c, dict) and not isinstance(c.get("data"), list):
-            arrc = [c["data"]]
-        else:
-            arrc = carr(k, [])
+        arrc = carr(k, [])
         if len(arrc) == T:
             tvals = arrc
             break
     if tvals is None:
         tvals = list(range(T))
-    attrs = first.get("attrs") or {}
     if out_path is None:
         out_path = base + ".mbin"
     return write_mbin_arrays(arr, out_path, time=_iso(tvals), lat=lat, lon=lon,
-                             attrs=attrs, dims=first.get("dims"), name=first.get("name", os.path.basename(base)))
+                             attrs=first.get("attrs") or {},
+                             dims=["time", "latitude", "longitude"],
+                             name=first.get("name", os.path.basename(base)))
 
 
 if __name__ == "__main__":
