@@ -96,6 +96,28 @@ metres, while GFS, DWD ICON, GEM, ARPEGE and ECMWF AIFS accumulate in
 `kg m-2` (numerically mm). Apply the factor for the GRIB's own unit - never a
 fixed x1000 - and keep the attribute in sync with the scaled values.
 
+## Chunked binary (.mbin)
+
+Every field is also written as one `.mbin` file next to its JSON parts
+(`MODEL/p<level>/<stem>.mbin`, e.g. `AIFS/rf.mbin`, `UKMO/p850/t850.mbin`).
+Layout: 4096-byte JSON header, zlib JSON metadata (time, lat, lon, attrs),
+uint32 offset table, then zlib-compressed `uint16` chunks of shape
+`(timeChunk, tileY, tileX)` (tile 64x64, one time step per chunk by default).
+Values are linearly quantised (`scale`/`offset`, 65535 = NaN fill).
+
+Writer: `mbin.py` in each data repo (`write_mbin(da, path)` or
+`python mbin.py convert MODEL/file.mbin MODEL/file`). The notebooks'
+`dict_l`, UKMO `save_json.py` and GFS `gfs_download.py` write `.mbin`
+alongside JSON, so JSON remains a fallback until the viewer cutover is full.
+
+Reader: `srcc/mbin.js` (`MBin.fetch(rawPath)`) fetches header + index with
+Range requests and decodes chunks in the browser; `heatmap.js` and
+`weatherchart.html` try `.mbin` first and fall back to `_manifest.json` parts.
+Range proxy: `api/range.js` (Vercel Edge, `?p=repo/main/path&a=start&b=end`)
+forwards `Range` to raw.githubusercontent.com and caches slices on the CDN;
+`node server.js` runs the same route locally. On static GitHub Pages the
+reader falls back to direct Range requests against raw.githubusercontent.com.
+
 ## History and size
 
 History growth is isolated per model repo, and each run only replaces its own

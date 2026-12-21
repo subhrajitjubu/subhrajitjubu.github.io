@@ -880,6 +880,7 @@ function percentileMinMax(values) {
 // ─── Data fetching (UKMO parts layout, in-memory cache) ───────────────────
 
 const DATA_CACHE = new Map();
+const mbinMissing = new Set();
 const CACHE_MAX = 2;                  // 0.1° parts are 25–50 MB — keep at most 2
 const _topologyPromise = { p: null };
 
@@ -1031,6 +1032,26 @@ async function fetchData(dataType) {
     if (DATA_CACHE.has(key)) {
         console.log(`Cache hit: ${key}`);
         return DATA_CACHE.get(key);
+    }
+    // Try the single-file chunked .mbin first (srcc/mbin.js), fall back to JSON parts.
+    const mbinKey = key + '.mbin';
+    if (typeof window !== 'undefined' && window.MBin && !mbinMissing.has(mbinKey)) {
+        const m = base.match(/^https:\/\/raw\.githubusercontent\.com\/subhrajitjubu\/(.+)$/);
+        if (m) {
+            try {
+                const mbinData = await window.MBin.fetch(m[1] + '.mbin');
+                DATA_CACHE.set(key, mbinData);
+                if (DATA_CACHE.size > CACHE_MAX) {
+                    const oldest = DATA_CACHE.keys().next().value;
+                    DATA_CACHE.delete(oldest);
+                }
+                console.log(`Cache MBIN: ${m[1]}.mbin`);
+                return mbinData;
+            } catch (err) {
+                mbinMissing.add(mbinKey);
+                console.warn(`mbin unavailable for ${m[1]}.mbin, falling back to JSON:`, err && err.message);
+            }
+        }
     }
     const manifestUrl = `${base}_manifest.json`;
     const res = await fetch(manifestUrl);
