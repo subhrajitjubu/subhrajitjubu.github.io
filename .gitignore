@@ -7,3 +7,6 @@
 venv/
 example_file_or_folder/
 .env
+
+__pycache__/
+*.pyc
