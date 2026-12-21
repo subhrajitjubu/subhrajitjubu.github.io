@@ -104,6 +104,45 @@ def _coords_values(da, name, default=None):
     return default
 
 
+def _time_values(da, time_dim, T):
+    """Pick the time coordinate values for a field.
+
+    cfgrib datasets carry both a `valid_time` (real forecast timestamps, the
+    UTC ISO axis the viewer plots) and a `step` timedelta; prefer valid_time
+    or a datetime `time`, and convert timedelta steps using the reference time.
+    Numeric/string `time` coords (e.g. GFS forecast hours) pass through.
+    """
+    coords = da.coords
+    for cand in ("valid_time", "time"):
+        if cand not in coords:
+            continue
+        v = np.asarray(coords[cand].values)
+        if v.size == T and v.dtype.kind in ("M", "U", "S", "O"):
+            return v
+    v = None
+    if time_dim in coords:
+        v = np.asarray(coords[time_dim].values)
+        if v.size != T:
+            v = None
+    if v is not None and v.dtype.kind == "m":
+        ref = None
+        for rc in ("time", "forecast_reference_time"):
+            if rc in coords:
+                rv = np.asarray(coords[rc].values)
+                if rv.size == 1:
+                    ref = rv.ravel()[0]
+                    break
+        if ref is not None:
+            try:
+                r64 = np.datetime64(ref, "ns")
+                return np.array([r64 + np.timedelta64(x, "ns") for x in v.ravel()],
+                                dtype="datetime64[ns]")
+            except Exception:
+                pass
+        return np.array([str(float(x) / 1e9) for x in v.ravel()], dtype="U")
+    return v
+
+
 def write_mbin(da, path, tile=DEFAULT_TILE, time_chunk=DEFAULT_TIME_CHUNK):
     """Write an xarray.DataArray to a single .mbin file."""
     dims = [str(d) for d in da.dims]
@@ -146,13 +185,7 @@ def write_mbin(da, path, tile=DEFAULT_TILE, time_chunk=DEFAULT_TIME_CHUNK):
 
     lat = np.asarray(da[latname].values).tolist()
     lon = np.asarray(da[lonname].values).tolist()
-    tvals = da[time_dim].values
-    if np.asarray(tvals).size != T:
-        tvals = None
-        for cand in ("valid_time", "time", "step"):
-            if cand in da.coords and np.asarray(da[cand].values).size == T:
-                tvals = da[cand].values
-                break
+    tvals = _time_values(da, time_dim, T)
     if tvals is None:
         tvals = list(range(T))
     time_list = _iso(tvals)
