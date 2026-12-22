@@ -119,6 +119,29 @@ forwards `Range` to raw.githubusercontent.com and caches slices on the CDN;
 `node server.js` runs the same route locally. On static GitHub Pages the
 reader falls back to direct Range requests against raw.githubusercontent.com.
 
+## Derived synoptic products
+
+Each of the eight forecast data repos (IFS 0p1, IFS 0p25, AIFS, GFS, UKMO, DWD,
+GEM, ARPEGE) also carries `compute_derived.py` at its root. It runs as the last
+data step of that repo's workflow, after the model `.mbin` files are written
+into `<DATA_DIR>/` and before the commit, and writes seven compact products to
+`<DATA_DIR>/derived/`:
+
+- `ivt.mbin` — 1000–300 hPa vertically integrated vapour transport (kg m-1 s-1)
+- `iwv.mbin` — 1000–300 hPa integrated water vapour / PWAT (mm)
+- `theta_e_850.mbin` — 850 hPa Bolton (1980) equivalent potential temperature (K)
+- `ivt_ar.json` — atmospheric-river plumes, spines, vectors and uint8 grids
+- `fronts_850.json` — 850 hPa theta-e fronts and gradient grids
+- `cyclone_tracks.json` — tracked deepest MSLP low, intensity and radial profile
+- `llj_850.json` — 850 hPa low-level jet cores, spines, shear and grids
+
+The derived `.mbin` files use the same 4096-byte MBIN1 format and repo-local
+`mbin.py` as the model fields, with `time` ISO timestamps and lat north→south.
+JSON products use epoch-millisecond `times` / `validTimeMs`. The workflow's
+wipe step deletes the old `derived/` files, and `git add -A <DATA_DIR>/` stages
+the new ones. ADS has no pressure-level synoptic inputs and is not part of this
+step. Archived copy: `srcc/compute_derived.py`.
+
 ## History and size
 
 History growth is isolated per model repo, and each run only replaces its own
