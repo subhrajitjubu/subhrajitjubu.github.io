@@ -1,11 +1,12 @@
 # Data pipelines — one repo per model
 
-Every model's preprocess pipeline runs and stores its JSON in its own public
-data repository. The site repository (`subhrajitjubu.github.io`) holds the
-site, viewer and documentation plus **archived, disabled copies** of the
-download scripts and Actions workflows — no model data JSON. The workflows
-there are disabled in Actions so they never run or push data into this repo;
-the canonical, active copies live in the per-model repos below.
+Every model's preprocess pipeline runs and stores its data (`.mbin` fields plus
+small derived JSON products) in its own public data repository. The site
+repository (`subhrajitjubu.github.io`) holds the site, viewer and documentation
+plus **archived, disabled copies** of the download scripts and Actions
+workflows — no model data. The workflows there are disabled in Actions so they
+never run or push data into this repo; the canonical, active copies live in the
+per-model repos below.
 
 ## Data repositories
 
@@ -63,26 +64,32 @@ run the copies in the per-model data repos, not these.
 
 ## The rules (inside each data repo)
 
-1. **Generated data only.** Each data folder holds nothing but generated JSON
-   plus a `.gitkeep`. No hand-edited files in data paths.
-2. **Split layout, ≤ 12 MB for every field.** Every variable is written as
-   `<fm>_partNNofNN.json` (when large) + `<fm>_manifest.json`. Pressure-level
-   fields live in a `p<level>/` sub-folder of their model folder — e.g.
-   `IFS/p850/`, `GFS/p850/`, `UKMO/p850/` — while surface fields stay at the
-   top level. The viewer loads the manifest and resolves each part against the
-   model folder root (falling back to the manifest's directory), so pressure
-   level manifests stored in `p<level>/` can list `p<level>/<field>.json`.
-   Never commit a single `<fm>.json` for a field that exceeds the budget.
+1. **Generated data only.** Each data folder holds generated `.mbin` fields,
+   the derived products under `MODEL/derived/`, and `.gitkeep`. No hand-edited
+   files in data paths. Legacy split JSON (`*_partNNofNN.json`,
+   `*_manifest.json`, single `<field>.json`) is **never committed**; workflows
+   may generate it transiently for the notebook, then delete it before commit
+   (keeping `MODEL/derived/*.json` and ADS's `srcc/IND.json`).
+2. **`.mbin` field layout.** Every field is one `.mbin` file in the model
+   folder: surface fields at the top level (`AIFS/rf.mbin`), pressure-level
+   fields under `p<level>/` (`IFS/p850/t850.mbin`, `GFS/p850/…`,
+   `UKMO/p850/…`). The `.mbin` format is defined below. ADS stores its 15
+   surface `.mbin` files in `srcc/`.
 3. **Common levels and box.** GFS/UKMO/ECMWF (IFS, AIFS, ADS) use the 11
    pressure levels `1000 925 850 700 600 500 400 300 250 200 100` hPa over
    lon 40–120 °E, lat 0–40 °N. DWD ICON is 0.1°, GEM native 0.15°, ARPEGE
    native 0.25°.
-4. **Wipe before write.** Each run deletes the previous JSON in its data folder
-   first, so a changed part count can't leave stale files behind.
-5. **Commit first, then plain push with retry.** Each data workflow commits its
-   data folder and pushes normally; if the push is rejected it fetches
-   `origin main`, `reset --soft FETCH_HEAD`, recommits and pushes again. Never
-   `git pull` into a dirty working tree.
+4. **Wipe before write.** Each run deletes the previous `.mbin` (and stale
+   JSON) in its data folder first, so old fields and files can't linger.
+5. **Single-commit orphan push with retry.** Each run builds its new tree and
+   pushes a fresh root commit (no parent) to `main` with
+   `--force-with-lease=main:<base>`; `main` always has exactly one commit, so
+   `.git` history does not grow. If the push is rejected by a concurrent
+   non-data commit, the step fetches `origin main`, resets its tree to
+   `FETCH_HEAD` (`git read-tree "$BASE"`), re-adds only the data folder, and
+   retries against the new base — preserving concurrent workflow/README changes.
+   All checkout/pull steps use `git fetch origin main` + `git reset --hard
+   FETCH_HEAD` (never `git pull`), which tolerates unrelated history.
 6. **One run at a time per model.** Each model repo uses a native Actions
    `concurrency` group (`ifs-run`, `ifs0p25-run`, `gfs-run`, `ukmo-run`, …,
    `cancel-in-progress: false`). No cross-repo wait gate is needed because no
@@ -99,7 +106,7 @@ fixed x1000 - and keep the attribute in sync with the scaled values.
 
 ## Chunked binary (.mbin)
 
-Every field is also written as one `.mbin` file next to its JSON parts
+`.mbin` is the published field format for every model
 (`MODEL/p<level>/<stem>.mbin`, e.g. `AIFS/rf.mbin`, `UKMO/p850/t850.mbin`).
 Layout: 4096-byte JSON header, zlib JSON metadata (time, lat, lon, attrs),
 uint32 offset table, then zlib-compressed `uint16` chunks of shape
@@ -109,15 +116,18 @@ Values are linearly quantised (`scale`/`offset`, 65535 = NaN fill).
 Writer: `mbin.py` in each data repo (`write_mbin(da, path)` or
 `python mbin.py convert MODEL/file.mbin MODEL/file`). The notebooks'
 `dict_l`, UKMO `save_json.py` and GFS `gfs_download.py` write `.mbin`
-alongside JSON, so JSON remains a fallback until the viewer cutover is full.
+alongside transient JSON; the workflow removes that JSON before committing, so
+only `.mbin` (plus `derived/` JSON) reaches GitHub.
 
 Reader: `srcc/mbin.js` (`MBin.fetch(rawPath)`) fetches header + index with
 Range requests and decodes chunks in the browser; `heatmap.js` and
-`weatherchart.html` try `.mbin` first and fall back to `_manifest.json` parts.
-Range proxy: `api/range.js` (Vercel Edge, `?p=repo/main/path&a=start&b=end`)
-forwards `Range` to raw.githubusercontent.com and caches slices on the CDN;
-`node server.js` runs the same route locally. On static GitHub Pages the
-reader falls back to direct Range requests against raw.githubusercontent.com.
+`weatherchart.html` load `.mbin` first. The code still contains a legacy
+manifest/JSON fallback for old checkouts, but the data repos no longer publish
+those files. Range proxy: `api/range.js` (Vercel Edge,
+`?p=repo/main/path&a=start&b=end`) forwards `Range` to
+raw.githubusercontent.com and caches slices on the CDN; `node server.js` runs
+the same route locally. On static GitHub Pages the reader falls back to direct
+Range requests against raw.githubusercontent.com.
 
 ## Derived synoptic products
 
@@ -144,9 +154,10 @@ step. Archived copy: `srcc/compute_derived.py`.
 
 ## History and size
 
-History growth is isolated per model repo, and each run only replaces its own
-JSON. Every data repo also has `reset-history.yml`, scheduled every 10 days at
-23:00 UTC (`0 23 */10 * *`) and manually dispatchable. It creates a fresh
-orphan commit with the current files and force-pushes `main`, and shares the
-model's concurrency group so it never rewrites history mid-run. The site
-repo's `reset-history.yaml` remains manual.
+Every data workflow pushes a fresh single-commit orphan to `main` on each run
+(see Rule 5), so `.git` history stays at one commit and never accumulates
+generations of data blobs. The model's concurrency group serializes runs, and
+`--force-with-lease` against the fetched base makes overwriting a concurrent
+push explicit and retry-safe. The obsolete `reset-history.yml` workflows were
+removed from all data repos. The site repo's `reset-history.yaml` remains
+manual/disabled and is separate from model data.
